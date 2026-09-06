@@ -28,7 +28,7 @@ from pydantic import BaseModel, Field
 from engine.controller import advance
 
 from . import store
-from .catalogue import catalogue, extension
+from .catalogue import catalogue, extension, match_topics
 from .chat import llm_calls
 from .chat.graph import conversation
 from .chat.nodes import wording_findings
@@ -88,8 +88,13 @@ def _sse(event: Dict) -> str:
 
 
 @router.get("/health")
-async def health():
+async def health(request: Request):
+    """[FR-15] Full detail for operators on the box or the tailnet; through the
+    public tunnel (Cloudflare sets cf-connecting-ip) only liveness, so no
+    model name, table or count reaches a prospect. [NFR-06]"""
     cat = catalogue()
+    if request.headers.get("cf-connecting-ip"):
+        return {"ok": True, "model_ready": await healthy(), "voice_ready": transcriber.ready}
     return {"ok": True, "model": settings.llm_model, "model_ready": await healthy(),
             "catalogue": f"{cat.id}@{cat.version}", "hypotheses": len(cat.hypotheses),
             "items": len(cat.diagnostic), "slots": len(cat.valuation),
@@ -114,8 +119,9 @@ async def read_catalogue():
 async def start(body: StartBody, request: Request):
     who = client_hash(request)
     rate_limit("session", who, settings.max_sessions_per_window)
-    cat = catalogue()
     s = sessions.create(topic=body.topic.strip(), ip_hash=who)
+    s.domain_topics = match_topics(s.topic)          # [FR-22] the few words decide the pack topics; the opener may add more
+    cat = catalogue(s.domain_topics)
     step = advance(cat, [])
     canonical = " ".join(step.evidence.prompt.split())
     cand = await llm_calls.word_question(step.evidence, s.topic, [])
@@ -136,7 +142,9 @@ async def start(body: StartBody, request: Request):
                          "options": [{"id": st.id, "label": st.label} for st in step.evidence.states
                                      if step.evidence.kind != "valuation" or st.unknown]},
             "needed": cat.min_questions, "budget": cat.max_questions,
-            "voice": {"ready": transcriber.ready, "max_seconds": transcriber.max_seconds}}
+            "voice": {"ready": transcriber.ready, "max_seconds": transcriber.max_seconds},
+            "model_ready": await healthy(),        # [FR-13] [FR-25] the page tells the visitor when nothing is being read
+            "topics": s.domain_topics}
 
 
 @router.post("/transcribe")
@@ -192,11 +200,17 @@ async def turn(body: TurnBody, request: Request):
     state = {"session_id": s.id, "turn_seq": body.turn_seq, "topic": s.topic, "message": body.message,
              "history": s.history, "observations": s.observations, "requirements": s.requirements,
              "pending": s.pending, "question_asked": s.question_asked, "prev_posterior": s.prev_posterior,
-             "misses": s.misses, "ip_hash": s.ip_hash, "created_at": s.created, "claims": [], "req_candidates": [], "events": []}
+             "misses": s.misses, "ip_hash": s.ip_hash, "created_at": s.created, "claims": [], "req_candidates": [], "events": [],
+             "language": s.language, "domain_topics": s.domain_topics}
 
     async def gen() -> AsyncIterator[str]:
         events = []
         final: Optional[Dict] = None
+        if not await healthy():
+            # [FR-25] the turn still completes (FR-13), and the visitor is told that nothing is being read
+            w = {"type": "warning", "message": "model_down"}
+            events.append(w)
+            yield _sse(w)
         try:
             async with asyncio.timeout(settings.queue_wait_s + 5 * settings.llm_timeout_s):
                 async with _gen:
@@ -223,6 +237,8 @@ async def turn(body: TurnBody, request: Request):
         s.question_asked = final.get("question_asked", "")
         s.prev_posterior = final.get("prev_posterior", {})
         s.misses = final.get("misses", s.misses)
+        s.language = final.get("language") or s.language
+        s.domain_topics = list(final.get("domain_topics") or s.domain_topics)
         s.turn_seq = body.turn_seq
         if final.get("finished"):
             s.finished = True
@@ -230,8 +246,9 @@ async def turn(body: TurnBody, request: Request):
             s.pack = final.get("pack")
             s.stop_reason = (final.get("step") or {}).get("stop_reason", "")
         done = {"type": "done", "session_id": s.id, "asked": (final.get("step") or {}).get("asked", 0),
-                "budget": catalogue().max_questions, "finished": bool(final.get("finished")),
-                "stored": bool(final.get("stored"))}
+                "budget": catalogue(s.domain_topics).max_questions, "finished": bool(final.get("finished")),
+                "stored": bool(final.get("stored")), "language": s.language, "topics": s.domain_topics,
+                "seconds": round(time.time() - float(final.get("t0") or time.time()), 1)}
         events.append(done)
         s.last_events = events
         sessions.touch(s)

@@ -1,0 +1,31 @@
+# Bartholdi domain pack, v0.1. [FR-22] [FR-20]
+#
+# Arno, 4 September 2026, 12:40:33: "if the UX looks good next week, then we
+# have time to feed it with more context coming from the Bartholdi expertise
+# so that it goes two levels deeper on a couple of topics". 12:49:02: "Yves,
+# I need all those elements to fit the sales model. Arno, I need all those
+# elements about the pricing model". 12:41:00: master data management with
+# Raphael.
+#
+# The topics and their owners are grounded in that call. The deeper capture
+# slots under each topic are EMPTY until the owner supplies them: nothing is
+# invented here. A topic with no slots still matters: the pack names whom to
+# ask, and the conversation's open questions are addressed to that owner.
+id: bartholdi_v1
+version: "0.1.0"
+topics:
+  - id: sales_model
+    name: The sales model
+    owner: Yves
+    keywords: [sales, sales rep, sales reps, rep, reps, account, accounts, pipeline, quota, prospect, prospects, deal, deals, crm, commercial, vente, ventes, commerciaux, client, clients]
+    evidence: []
+  - id: pricing_model
+    name: The pricing model
+    owner: Arno
+    keywords: [price, prices, pricing, price list, margin, margins, discount, discounts, tarif, tarifs, prix, marge, marges, remise, remises]
+    evidence: []
+  - id: master_data
+    name: Master data management
+    owner: Raphael
+    keywords: [master data, golden record, reference data, mdm, duplicate, duplicates, données de référence, référentiel, fiche fournisseur, fiche client, supplier record, customer record, vendor record]
+    evidence: []

@@ -63,7 +63,8 @@ SCHEMAS = {
 }
 
 STATE_FIELDS = ("observations", "requirements", "history", "prev_posterior", "misses", "pending", "question_asked",
-                "turn_seq", "topic", "finished", "last_events", "pack", "stop_reason", "ip_hash", "created_at")
+                "turn_seq", "topic", "finished", "last_events", "pack", "stop_reason", "ip_hash", "created_at",
+                "language", "domain_topics")
 
 
 def _db():

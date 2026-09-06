@@ -1,0 +1,100 @@
+# Backtest cases for the solution shape priors. [FR-06] [NFR-14]
+#
+# Each case is a real engagement on this box with a recorded requirements
+# artefact; the answers to the diagnostic items are taken from that artefact
+# (cited per case), and `true_shape` is the shape that was actually built or
+# specified. Cases where the artefact does not answer an item leave it out
+# (unknown moves nothing). No answer here is guessed from what would be
+# typical: an item without a citation is omitted.
+#
+# The three scripted scenarios in tests/live/ are NOT cases: their shapes were
+# planted by the author, so they can only confirm the author.
+cases:
+  - id: morr_call_for_help
+    engagement: Matt's Off Road Recovery, call for help site (mor.realtimedata.ai)
+    source: /mnt/projects/dev/morr-map/docs/SPEC.md, FR1 to FR9, NFR3, NFR4 (approved 2026-09-06)
+    true_shape: self_service
+    observations:
+      trigger: customer            # "puts the person on the call-for-help form" (FR1): a customer acts
+      input_form: conversation     # name, phone, what happened, pictures, position (FR3, FR4)
+      output_form: transaction     # "one Send creates the request, returns a reference" (FR5)
+      who_acts: staff              # "Everything sent reaches Matt as one job card" (FR6)
+      other_end: external          # the stranded person is the public
+      human_decision: always       # Matt dispatches; nothing is sent to a driver without him (FR6, FR8)
+      systems_touched: one         # one service; email and text are outputs (FR6)
+      speed_needed: hour           # "the moment it lands" (FR6), "one bar of signal" (NFR3)
+      done_today: manual           # "A dispatcher on the phone with someone can still make a link" (FR8)
+      volume: under_100            # per-IP limits of 5 new requests a minute (NFR4) size the public form, not a flow
+  - id: winin_deposit_posting
+    engagement: Winin / IWCS deposit posting automation (CAO)
+    source: memory project_winin_requirements, project_deposit_automation_dag, winin_email_ingest_silent_death (a ~90/day feed), project_winin_money_safety (5 fail closed gates)
+    true_shape: workflow_automation
+    observations:
+      trigger: arrival             # a sportsbook deposit email arrives
+      input_form: documents        # sportsbook_emails
+      output_form: records_updated # the deposit is posted into the IWCS ledger
+      who_acts: system             # the cron posts automatically (winin_armed_247_no_window)
+      human_decision: exceptions   # fail closed gates stop the exceptions; the rest goes straight through
+      systems_touched: two_three   # email, LanceDB ledger, IWCS Citrix
+      volume: thousands            # ~90 a day
+      speed_needed: hour
+      done_today: manual           # RPA replaced hand posting
+      exceptions: regularly        # stale and stuck deposits are known classes (feedback_winin_no_stale_recovery)
+      other_end: internal
+      history_held: years          # CAO.iwcs_ledger
+  - id: beta_field_copilot
+    engagement: Beta Utensili France field copilot
+    source: Beta.qaw_scenarios (25 rows, workshop scenarios), memory project_beta_france_copilot, feedback_beta_native_apps_hard_rule (audio spike first)
+    true_shape: knowledge_assistant
+    observations:
+      trigger: question            # "Dictates a product reference" and asks; "Completes a visit debrief by voice"
+      input_form: conversation     # voice, "End of speech closes the turn"
+      output_form: answer          # "Returns empty with the gap stated"; answers to the rep
+      who_acts: staff              # the sales representative
+      other_end: internal          # reps are Beta's own people
+      speed_needed: seconds        # "End of speech is detected and the turn closes"
+      knowledge_source: systems    # the catalogue, ProClient, data Beta already holds
+      systems_touched: two_three   # ProClient, SharePoint fallback, the catalogue
+      human_decision: always       # "An approval binds to the payload it approved"
+      exceptions: regularly        # "An unknown product reference resolves to nothing, never to a guess"
+  - id: billecart_pilot
+    engagement: Billecart-Salmon pilot (Bartholdi Labs)
+    source: 'Billecart.requirements (93 rows), actors Maison operator, Partner venue, Person then member; drivers "The house holds no end buyer file", "Know the next hundred and the next thousand"' 
+    true_shape: self_service
+    observations:
+      trigger: customer            # "An individual who self-registers at a partner's invitation"
+      who_acts: manager            # "Maison operator ... decides where to deploy an action"
+      other_end: external          # partner venues and members
+      output_form: records_updated # a member file where "the house holds no end buyer file"
+      done_today: not_done         # "Heavy, discreet consumers are invisible today"
+      history_held: none           # "The house holds no end buyer file"
+      volume: hundreds             # "the next hundred and the next thousand"
+      human_decision: always       # the operator decides
+      failure_today: lost_sale     # "Reach people who look like the best clients but drink another brand"
+  - id: apostles_coach
+    engagement: Apostles Socratic coach (Christian higher education, :8080)
+    source: memory project_apostles, project_apostles_socratic_pivot, project_apostles_coach_source_links (link each assertion), project_apostles_confessional_isolation (per confession canon)
+    true_shape: knowledge_assistant
+    observations:
+      trigger: question            # a student asks
+      input_form: conversation
+      output_form: answer          # a Socratic answer with source links
+      who_acts: customer           # the student acts on it
+      other_end: external          # students
+      knowledge_source: documents  # the canon, per confession
+      speed_needed: seconds
+      volume: thousands            # designed for 10k students (feedback_architecture_is_hard_requirement)
+      human_decision: never        # the answer is served
+  - id: sportsbook_lob_dashboard
+    engagement: Sportsbook line of business analytics, PRGC dashboard (:8140)
+    source: memory project_sportsbook_lob_analytics, project_cao_agent_platform
+    true_shape: decision_support
+    observations:
+      trigger: scheduled
+      input_form: records
+      output_form: report
+      who_acts: manager
+      time_direction: past
+      speed_needed: cycle
+      other_end: internal
+      knowledge_source: systems

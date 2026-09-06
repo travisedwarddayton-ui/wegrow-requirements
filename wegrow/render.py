@@ -34,7 +34,7 @@ def render_pack(pack: Dict) -> str:
     parts.append(f"""<!doctype html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Requirements pack {_e(pack.get('session_id', '')[:8])}</title>
-<link rel="stylesheet" href="/static/theme.css">
+<link rel="stylesheet" href="/theme.css">
 <style>
 .head{{padding:36px 0 22px}}
 .head h1{{font-size:34px;line-height:1.1}}
@@ -89,18 +89,35 @@ ol.open li{{margin:6px 0}}
         parts.append("<p class='muted'>No requirement was stated in words that could be kept.</p>")
     parts.append("</section>")
 
+    WHY = {"unfilled_need": "needed for this shape, not yet answered", "topic_slot": "a deeper question for this topic, not yet answered",
+           "class_unstated": "no requirement of this class was stated", "stated": "stated as open"}
     parts.append("<section><h2><span class='bar'></span>Open questions</h2>")
     if opens:
         parts.append("<ol class='open'>")
         for o in opens:
-            if o.get("kind") == "unfilled_need":
-                parts.append(f"<li>{_e(o.get('prompt',''))} <span class='muted small'>(needed for this shape, not yet answered)</span></li>")
-            else:
-                parts.append(f"<li>{_e(o.get('statement',''))} <span class='muted small'>(stated as open)</span></li>")
+            text = o.get("prompt") or o.get("statement") or ""
+            parts.append(f"<li>{_e(text)} <span class='muted small'>({_e(WHY.get(o.get('kind',''), ''))}; ask {_e(o.get('answered_by',''))})</span></li>")
         parts.append("</ol>")
     else:
         parts.append("<p class='muted'>None. Every slot the leading shape needs was answered.</p>")
     parts.append("</section>")
+
+    # [FR-20] [FR-22] who to ask for what
+    asks = pack.get("asks") or []
+    if asks:
+        parts.append("<section><h2><span class='bar'></span>What is needed, and from whom</h2>")
+        for a in asks:
+            if a.get("kind") == "topic":
+                head = f"{_e(a.get('who',''))}, for {_e(a.get('topic',''))}"
+            else:
+                head = _e(a.get("who", ""))
+            parts.append(f"<div class='req'><b>{head}</b>")
+            if a.get("questions"):
+                parts.append("<ul>" + "".join(f"<li>{_e(q)}</li>" for q in a["questions"] if q) + "</ul>")
+            if a.get("note"):
+                parts.append(f"<div class='muted small'>{_e(a['note'])}</div>")
+            parts.append("</div>")
+        parts.append("</section>")
 
     parts.append("<section><h2><span class='bar'></span>All shapes</h2><div class='scroll'><table><tr><th>Shape</th><th>Group</th><th>Probability</th></tr>")
     for s in pack.get("shapes") or []:

@@ -40,7 +40,10 @@ def model_down(monkeypatch):
 
 @pytest.fixture
 def fresh_sessions():
+    from wegrow import api
     from wegrow.sessions import store_sessions
     store_sessions._s.clear()
+    api._hits.clear()          # rate limit buckets are per process; each test starts clean [NFR-02]
     yield store_sessions
     store_sessions._s.clear()
+    api._hits.clear()

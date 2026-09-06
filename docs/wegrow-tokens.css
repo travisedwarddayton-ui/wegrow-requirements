@@ -1,0 +1,270 @@
+/* ============================================================================
+   WEGROW DESIGN SYSTEM — TOKENS
+   Source: app.wegrow-app.com, home page and the All filters panel, read
+   20 August 2026. Every value below was read from the running application.
+   Nothing here is invented. Values marked DERIVED were computed, not read.
+
+   Decision of 20 August 2026: the application is the single source of truth
+   for both the product and the presentation layer (WGDS Q1-Q11 all App).
+
+   RUNTIME THEMING
+   The application reassigns --primary, --secondary and --tertiary after load.
+   The values below are what renders on the default theme. A client instance
+   with its own theme will resolve these three differently, so read them at
+   runtime rather than hard-coding them in a component.
+   ============================================================================ */
+
+:root{
+
+  /* ---- 1. COLOUR PRIMITIVES -------------------------------------------- */
+
+  /* blue */
+  --blue-blue:hsla(197,100%,47%,1);   /* #00acf0 — the primitive. NOT the same
+                                         value as --primary below. */
+  --blue-dark-blue:#068dbe;
+  --blue-medium-blue:#b6eaff;
+  --blue-light-blue:#dff5fd;
+  --blue-ultra-light-blue:#f8fafc;
+  --blue-darker-blue:#0070e0;
+
+  /* night, the brand navy */
+  --night-night:#0a113a;
+  --night-light-night:#e7e9f8;
+
+  /* purple, the assistant */
+  --purple-purple:#7022ba;
+  --purple-light-purple:#e7d4ff;
+  --purple-ultra-light-purple:#f2e8ff;
+
+  /* pink */
+  --pink-pink:#fc2f6a;
+  --pink-light-pink:#fddae5;
+
+  /* green */
+  --green-green:#0b7f58;
+  --green-light-green:#e8fff8;
+
+  /* red */
+  --red-red:#c81e1e;
+  --red-dark:#991b1b;
+  --red-light-red:#ffe3e4;
+  --red-ultra-light-red:#fef2f2;
+
+  /* yellow */
+  --yellow-yellow:#dc6803;
+  --yellow-light-yellow:#fef0c7;
+
+  /* neutral */
+  --neutral-black:#000000;
+  --neutral-gray-dark:#18181b;
+  --neutral-gray-dark-gray:#3f3f46;
+  --neutral-gray:#71717a;
+  --neutral-gray-medium:#d1d1d1;
+  --neutral-gray-light:#f0f0f0;
+  --neutral-gray-lighter:#fafafa;
+  --neutral-white:#ffffff;
+  --white:#ffffff;
+  --transparent:rgba(255,255,255,0);
+
+  /* ---- 2. SEMANTIC ALIASES ---------------------------------------------
+     Components reference these, never the primitives above. Only the three
+     marked THEMED are reassigned at runtime.                              */
+
+  /* The four below are what the default theme resolves to at runtime. They
+     are written as literals, not as aliases to the primitives, because the
+     theme does not reuse the primitives: --primary is #00b0f0 while the
+     --blue-blue primitive is #00acf0. Read them at runtime, never inline. */
+  --primary:#00b0f0;                       /* THEMED */
+  --primary-dark:#00b0f0;                  /* THEMED. See DEFECT note below. */
+  --primary-light:#a1e6ff;                 /* THEMED */
+  --primary-contrast:var(--neutral-gray-dark);   /* label ON primary */
+
+  /* DEFECT, read from the running app on 20 August 2026:
+     --primary-dark resolves to the same value as --primary, so the primary
+     button has no visible hover state. The stylesheet default is #068dbe,
+     which the theme overwrites. Fix in the theme, not in the component:
+     set --primary-dark back to #068dbe (3.78:1 on white). */
+
+  --secondary:var(--pink-pink);            /* THEMED */
+  --secondary-light:var(--pink-light-pink);
+  --secondary-contrast:var(--neutral-gray-dark);
+
+  --tertiary:var(--purple-purple);         /* THEMED */
+  --tertiary-light:var(--purple-ultra-light-purple);
+  --tertiary-contrast:var(--neutral-white);
+
+  --accentuation-background:var(--night-night);  /* navbar, dark surfaces */
+  --accentuation-color:var(--neutral-white);
+
+  --success:var(--green-green);
+  --success-bg:var(--green-light-green);
+  --error:var(--red-red);
+  --error-bg:var(--red-light-red);
+  --warning:var(--yellow-yellow);
+  --warning-bg:var(--yellow-light-yellow);
+
+  --text-strong:var(--neutral-black);      /* headings on white */
+  --text-default:var(--neutral-gray-dark); /* UI labels, button text */
+  --text-body:var(--neutral-gray-dark-gray);
+  --text-muted:var(--neutral-gray);        /* dates, counts, captions */
+  --external-link:var(--blue-darker-blue);
+
+  /* ---- 3. TYPOGRAPHY ----------------------------------------------------
+     One family. Twemoji Country Flags is loaded first so flag emoji render
+     as flags; it carries no Latin glyphs and never affects text.
+     Utility classes in the app: tw:t-h1 .. tw:t-h4, tw:t-t1 .. tw:t-t3,
+     tw:t-b1 .. tw:t-b3, tw:t-l1.                                          */
+
+  --font-family:'Twemoji Country Flags','Noto Sans',sans-serif;
+
+  --t-h1-size:32px;  --t-h1-weight:600;  --t-h1-line:44px;   /* page title */
+  --t-h2-size:28px;  --t-h2-weight:600;  --t-h2-line:40px;
+  --t-h3-size:24px;  --t-h3-weight:600;  --t-h3-line:34px;   /* section heading */
+  --t-h4-size:18px;  --t-h4-weight:500;  --t-h4-line:26px;   /* card title */
+  --t-t1-size:22px;  --t-t1-weight:600;  --t-t1-line:32px;
+  --t-t2-size:16px;  --t-t2-weight:600;  --t-t2-line:24px;   /* group heading */
+  --t-t3-size:14px;  --t-t3-weight:500;  --t-t3-line:20px;
+  --t-b1-size:16px;  --t-b1-weight:400;  --t-b1-line:22px;   /* body */
+  --t-b2-size:14px;  --t-b2-weight:400;  --t-b2-line:20px;   /* dense body */
+  --t-b3-size:12px;  --t-b3-weight:400;  --t-b3-line:16px;   /* meta */
+  --t-l1-size:12px;  --t-l1-weight:600;  --t-l1-line:16px;   /* label */
+
+  /* No uppercase anywhere. text-transform stays none, letter-spacing normal. */
+
+  /* ---- 4. SPACING -------------------------------------------------------
+     Every gap, padding and margin comes from this scale.                   */
+
+  --spacing-none:0px;
+  --spacing-1:1px;   --spacing-2:2px;   --spacing-4:4px;   --spacing-8:8px;
+  --spacing-12:12px; --spacing-16:16px; --spacing-20:20px; --spacing-24:24px;
+  --spacing-28:28px; --spacing-32:32px; --spacing-36:36px; --spacing-40:40px;
+  --spacing-48:48px; --spacing-56:56px; --spacing-64:64px;
+  --spacing-rounded:999999px;
+
+  /* ---- 5. RADIUS -------------------------------------------------------- */
+
+  --radius-card:4px;        /* cards, inputs */
+  --radius-skeleton:5px;
+  --radius-panel:8px;       /* panels, prompt cards, hero tiles */
+  --radius-label:16px;      /* category label pill */
+  --radius-icon-btn:32px;
+  --radius-pill:100px;      /* buttons, chips, tags */
+  --radius-full:var(--spacing-rounded);
+  --radius-avatar:112px;    /* renders as a circle at every avatar size */
+
+  /* ---- 6. ELEVATION ----------------------------------------------------- */
+
+  --shadow-md:0 3px 8px rgba(0,0,0,.10), 0 1px 4px rgba(0,0,0,.06);
+  --shadow-lg:0 0 6px rgba(0,0,0,.05), 0 15px 15px rgba(0,0,0,.10);
+  --shadow-panel:0 6px 15px rgba(0,0,0,.10), 0 0 10px rgba(0,0,0,.05);
+
+  /* ---- 7. STATE RINGS ---------------------------------------------------
+     State is carried by an inset ring, never by a border, so nothing
+     reflows when a control changes state.                                  */
+
+  --ring-inset-default:inset 0 0 0 1px var(--neutral-gray-medium);
+  --ring-inset-hover:inset 0 0 0 1px var(--neutral-gray-dark);
+  --ring-inset-focus:inset 0 0 0 2px var(--primary);
+  --ring-inset-error:inset 0 0 0 2px var(--error);
+  --ring-inset-disabled:inset 0 0 0 1px var(--neutral-gray-light);
+  --ring-inset-guidance:inset 0 0 0 2px var(--tertiary);
+
+  /* ---- 8. LAYOUT -------------------------------------------------------- */
+
+  --navbar-height:72px;
+  --container-padding:14px;        /* below md */
+  --side-panel-width:480px;
+  --side-panel-background:#f9f9f9;
+
+  /* ---- 9. MOTION --------------------------------------------------------
+     Nothing in the interface animates longer than .3s.                     */
+
+  --duration-fast:.1s;
+  --duration-base:.15s;
+  --duration-slow:.2s;
+  --duration-slower:.3s;
+  --ease-default:ease-out;
+
+  /* ---- 10. Z-INDEX ------------------------------------------------------
+     The full stacking contract. Never write a raw z-index in a component.  */
+
+  --index-search-bar-button:20;
+  --index-attached-piece-overlay:100;
+  --index-post-detail-prev-next:999;
+  --index-post-detail-interactions:999;
+  --index-sticky-top:1000;
+  --index-attached-piece-button:1000;
+  --index-input-focused:1000;
+  --index-large-carousel-prev-next-button:1000;
+  --index-post-detail-prev-next-mobile:1020;
+  --index-dropdown-v2-menu:1030;
+  --index-search-dropdown-mobile:1030;
+  --index-navbar-mobile:1030;
+  --index-navbar:1031;
+  --index-topbar:1039;
+  --index-side-menu:1040;
+  --index-video-player-viewer-backdrop:1100;
+  --index-modal:1200;
+  --index-ng-select-dropdown:1200;
+  --index-tooltip:1225;
+  --index-gallery:1230;
+  --index-alerts:1250;
+  --index-snackbars:1250;
+  --index-cdk-overlay-container:1300;
+}
+
+/* ---- 11. BREAKPOINTS ---------------------------------------------------
+   Custom properties cannot be used in a media query, so these are the
+   literal values the application already uses. md is the only one that
+   changes layout structure; the rest are single-property adjustments.     */
+
+/* @media (min-width: 768px)      md, the primary breakpoint */
+/* @media (max-width: 767.98px)   below md */
+/* @media (max-width: 992px)      legacy */
+/* @media (max-width: 975px)      legacy */
+/* @media (max-width: 576px)      small phone */
+
+@media (min-width:768px){
+  :root{ --container-padding:24px; }
+}
+
+/* ---- 12. BASE ---------------------------------------------------------- */
+
+body{
+  font-family:var(--font-family);
+  font-size:var(--t-b1-size);
+  font-weight:var(--t-b1-weight);
+  line-height:var(--t-b1-line);
+  color:var(--text-body);
+  background:var(--white);
+}
+
+/* ---- 13. ACCESSIBILITY NOTES (DERIVED, computed not read) --------------
+   Contrast ratios against #ffffff, WCAG 2.1 relative luminance:
+
+     --primary        #00b0f0   2.48:1   FAILS the 3:1 a UI component needs.
+                                         Do not use it for an icon, a link,
+                                         a border or a focus ring on white.
+                                         Safe as a fill behind dark text.
+     --blue-blue      #00acf0   2.57:1   same restriction as --primary
+     --primary-dark   #068dbe   3.78:1   the value it SHOULD hold; passes 3:1
+     --primary-light  #a1e6ff   1.37:1   fill only, never a mark
+     --text-body      #3f3f46  10.44:1   AA and AAA
+     --text-muted     #71717a   4.83:1   AA
+     --success        #0b7f58   5.01:1   AA
+     --error          #c81e1e   5.74:1   AA
+     --warning        #dc6803   3.49:1   FAILS AA as small text. Darken it,
+                                         or only use it at 18px+ / bold.
+     --tertiary       #7022ba   7.99:1   AA and AAA
+     --secondary      #fc2f6a   3.65:1   large text and UI components only
+     --external-link  #0070e0   4.78:1   AA
+
+   Label on --primary: #18181b on #00b0f0 is 7.14:1, comfortably AA.
+   Label on --primary-light: #18181b on #a1e6ff is 12.89:1.
+   That is why the primary button writes near-black, not white.
+
+   OPEN ISSUE: --ring-inset-focus is 2px of --primary. At 2.48:1 against a
+   white field the focus indicator is below the 3:1 threshold of WCAG 2.4.11.
+   Keyboard users are affected first. Fix by switching the focus ring to
+   --primary-dark or --night-night, or by pairing it with a 1px dark ring.
+   ---------------------------------------------------------------------- */

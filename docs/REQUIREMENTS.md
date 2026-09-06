@@ -31,6 +31,10 @@ definition of "100 percent grounded" for this repository.
 | S17 | Travis, 6 September 2026, later the same day: "make a voice dictation option so that the person can speak to the requirements" | this session's prompt |
 | S18 | Travis, 6 September 2026, on where transcription runs: "we can use CPU for voice transcription, and the qwen model for generating responses"; the 4090 holds the Qwen server at its memory ceiling | this session's prompt; memory `local_llm_server` |
 | S19 | The transcription procedure already built on this box: faster-whisper, `small`, int8, a fixed thread count, HF cache at `/mnt/projects/cache/huggingface` | `~/live-transcribe/live_transcribe.py`; memory `project_live_transcribe` |
+| S20 | The gap audit of 6 September 2026 (`docs/GAPS_2026-09-06.md`, `ops/gap_audit.py`): twelve gaps with evidence, and Travis's instruction that followed: "use a logical process to address each gap as an engineer. then verify the fix such that we have 100% fix" | this session |
+| S21 | Bartholdi and WeGrow write in French: Yves's calendar invitations ("Invitation mise à jour", 4 September 2026 09:36) and Arnaud's design mail are French; the audit's French opener was answered in English | `Bartholdi.conversations`; `docs/GAPS_2026-09-06.md` gap 7 |
+| S22 | Arnaud Sliwa, 21 August 2026, "Design system for the app": `wegrow-tokens.css` (sha256 72d252d2c24e8a26...), read from the running WeGrow application on 20 August 2026; copy in `docs/wegrow-tokens.css` | `Bartholdi.mail_attachments` |
+| S23 | The model server the conversation depends on is a hand launched process on a shared card; other workflows take the card by design (memories `feedback_gpu_priority_content_render`, `infra_gpu_swap_service`, `infra_gpu_cross_session_kill`) | this box, 6 September 2026 |
 
 ## Functional requirements
 
@@ -124,6 +128,41 @@ Statement: The visitor can speak an answer instead of typing it. A Speak control
 Source: S17. The check before sending follows S3 (a requirement is drawn back to the visitor's verbatim words, so the words must be the visitor's, not the recogniser's).
 Acceptance: `POST /transcribe` returns the words for a live session; the page shows the control only when the session reports voice ready; the control and the text box carry the id; the transcript is put in the box and not sent by itself.
 
+### FR-19 The look is a choice between two grounded themes
+Statement: The page and the pack are served with one of two theme files at `/theme.css`, chosen by configuration: the Microsoft house theme (default, S7) or the WeGrow theme built from Arnaud's token file (S22). The WeGrow file carries only values from that source; where the source flags a defect or a contrast failure it uses the value the source names as the fix. Both themes use the same variable names, so the page needs no change to switch.
+Source: S2 (Arno's question whether the design elements were useful), S22, S20 gap 2.
+Acceptance: `tests/test_theme.py` compares the WeGrow theme's tokens to `docs/wegrow-tokens.css` and checks the route serves the selected file.
+
+### FR-20 Every open question names who can answer it, and the pack says what is needed from whom
+Statement: Each catalogue item carries the role in the business that can answer it (sponsor, process owner, the person who does the work today, system owner, finance). The pack groups its open questions by that role and, for each topic the conversation matched, lists the topic's owner and what the conversation still lacks for it. This is the list Travis brings on Monday, produced by the system.
+Source: S1, Arno 12:49:02: "Yves, I need all those elements to fit the sales model. Arno, I need all those elements about the pricing model"; S20 gap 3.
+Acceptance: `tests/test_domain_packs.py`: the asks group every open question under a role and add one entry per matched topic with its owner.
+
+### FR-21 The classes a developer needs are filled or named open
+Statement: Three capture slots put in words what the extractor may not have caught: what it must do step by step (functional), which records, documents or systems it reads and where they live (data), one real occasion of use (use case). Every shape needs them. When a conversation ends with a class that has no requirement, the pack lists that class as an open question with the question that fills it and who can answer it. Nothing is manufactured to fill a class.
+Source: S1, Travis 12:40:02: "enough requirements to begin development from data requirements to business requirements"; S3; S20 gap 6.
+Acceptance: `tests/test_pack_classes.py`: a pack with no functional requirement carries a `class_unstated` open question for it; the catalogue's valuation slots include the three; the live audit reports every class captured or listed.
+
+### FR-22 Domain packs: two levels deeper as data
+Statement: A second YAML file (or several) named in configuration is merged at load. A pack carries topics; each topic names its owner at the client, the words that recognise it, and its deeper capture slots. A conversation is matched to topics from the visitor's few words and first message, deterministically; a matched topic's slots are added to that conversation's catalogue, put by the controller like any slot, and listed in the pack when unfilled. An invalid pack is rejected at start. The Bartholdi pack v0.1 holds the three topics and owners from the call and no deeper questions yet, because those come from the owners.
+Source: S14; S1 12:41:00 (master data with Raphael); S20 gap 4.
+Acceptance: `tests/test_domain_packs.py`: a fixture pack's slot appears in the merged catalogue only for its topic; keyword matching; rejection of a colliding slot; the Bartholdi pack loads with Yves, Arno and Raphael.
+
+### FR-23 The visitor sees what is happening while a turn runs
+Statement: A turn streams progress events (reading, checking, writing) with the seconds elapsed, and the done event carries the turn's total seconds. The page shows the stage while it waits. Latency is measured per turn in the record, not promised.
+Source: S1, Travis 12:40:19 "It's very conversational"; S20 gap 8; NFR-10.
+Acceptance: `tests/test_progress.py`: a turn's event stream carries progress events in order and a done event with seconds.
+
+### FR-24 The visitor's language
+Statement: The language of the first message is read once and kept for the conversation. Questions, replies, requirement statements and the closing summary are written in that language; quotes are always the visitor's words. The gates apply in that language (counts as words in English or French). Canonical questions and the authored fallback stay English.
+Source: S21; S20 gap 7.
+Acceptance: `tests/test_language.py`: a French opener sets the language, every writing prompt carries the language line, the narration gate accepts French number words.
+
+### FR-25 The visitor is told when the reader is down
+Statement: When the local model is not serving, the session response and the first event of every turn say so, and the page shows a banner: answers are recorded but nothing is read. The turn still completes (FR-13).
+Source: S4 rule 7; S23; S20 gap 1.
+Acceptance: `tests/test_model_down.py`.
+
 ## Non functional requirements
 
 ### NFR-01 Idempotency
@@ -200,6 +239,11 @@ Acceptance: `tests/test_traceability.py` passes only at 100 percent on both dire
 Statement: The opener tells the visitor that what they write is kept as the record of the requirements; the page asks for no name, no email and no company.
 Source: S4 rule 6; FR-17.
 Acceptance: the opener text contains the statement; the page has no identity fields.
+
+### NFR-17 Watched in production
+Statement: A user timer runs a watchdog every two minutes: the unit is active, the model answers, voice is ready, the public host answers. On a change of state it writes the state file and sends one mail through the box's Proton Bridge relay, the same channel as the disk alerts; it never restarts the model itself, because other workflows take the card by design (S23). A preflight script runs the same checks on demand and exits non zero on any failure, for the minutes before a demo. The model server's own unit is enabled at boot.
+Source: S4 rule 7; S23; S20 gap 1.
+Acceptance: `tests/test_ops.py::test_watchdog_and_preflight`; `ops/gap_audit.py` reports the timer active and the boot unit enabled.
 
 ### NFR-16 Speech recognition on this box, on the CPU, audio never kept
 Statement: Transcription runs inside the service with faster-whisper on the CPU (`small`, int8, a fixed thread count), the procedure already built on this box; no browser speech API and no third party speech service is used, so no audio leaves the server. The model loads in the background at start and the conversation never waits for it. The audio bytes are decoded, transcribed and dropped; nothing is written. Only a live conversation may call the endpoint; clips are capped in length and size and calls are rate limited per client. Health reports the voice state.

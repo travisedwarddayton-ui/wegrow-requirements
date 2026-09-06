@@ -35,9 +35,12 @@ class Session:
     stop_reason: str = ""
     pack: Optional[Dict] = None
     last_events: List[Dict] = field(default_factory=list)
+    language: str = ""                       # [FR-24]
+    domain_topics: List[str] = field(default_factory=list)   # [FR-22]
 
     def snapshot(self) -> Dict:
         return {"session_id": self.id, "created_at": self.created, "topic": self.topic, "ip_hash": self.ip_hash,
+                "language": self.language, "domain_topics": self.domain_topics,
                 "observations": self.observations, "requirements": self.requirements, "history": self.history,
                 "pending": self.pending, "question_asked": self.question_asked, "turn_seq": self.turn_seq,
                 "prev_posterior": self.prev_posterior, "misses": self.misses, "finished": self.finished,
@@ -54,7 +57,8 @@ class Session:
                    turn_seq=int(s.get("turn_seq") or 0), prev_posterior=dict(s.get("prev_posterior") or {}),
                    misses=dict(s.get("misses") or {}),
                    finished=bool(s.get("finished")), stop_reason=s.get("stop_reason") or "",
-                   pack=s.get("pack"), last_events=list(s.get("last_events") or []))
+                   pack=s.get("pack"), last_events=list(s.get("last_events") or []),
+                   language=s.get("language") or "", domain_topics=list(s.get("domain_topics") or []))
 
 
 class SessionStore:

@@ -15,13 +15,18 @@ by a second independent reading.
 - Requirements, each with its source: `docs/REQUIREMENTS.md`
 - Code level design, contracts, failure modes: `docs/DESIGN.md`
 - State and measurements: `docs/STATE_2026-09-06.md`
+- Gap audit and its closure: `docs/GAPS_2026-09-06.md`; priors backtest: `docs/BACKTEST_2026-09-06.md`
+- Domain packs (two levels deeper, as data): `catalogues/domain_packs/`
 - The product as data: `catalogues/solution_shapes_v1.yaml`
 
 ## Run
 
 ```
 uv venv --python 3.12 .venv && uv pip install -r requirements.txt
-.venv/bin/python -m pytest -q                       # 67 tests, fake model, isolated lakehouse
+.venv/bin/python -m pytest -q                       # 87 tests, fake model, isolated lakehouse
+.venv/bin/python -m ops.gap_audit --live            # the gap audit: every grounded requirement checked against the running system
+.venv/bin/python -m ops.backtest                    # the priors against six real engagements
+ops/preflight.sh                                    # before a demo: unit, model, voice, public host, boot unit
 WG_LIVE_VOICE=1 .venv/bin/python -m pytest -q -s -k live_model   # the real speech model on a synthetic clip
 .venv/bin/python -m ops.trace_graph                  # traceability, exits 1 below 100 percent
 .venv/bin/python -m uvicorn wegrow.main:app --host 127.0.0.1 --port 8149

@@ -74,3 +74,15 @@ async def test_narration_fallback_to_template(fake):
     final = [e for e in d.events if e["type"] == "reply" and e.get("final")][0]["text"]
     assert final.startswith("The solution most likely takes this shape:")
     assert "Requirements captured:" in final
+
+
+def test_currency_rule_matches_whole_words_only():
+    """[NFR-09] [FR-24] a French question about a fournisseur is not a question about euros."""
+    from wegrow.catalogue import catalogue
+    from wegrow.chat.nodes import names_currency, wording_findings
+    cat = catalogue()
+    canonical = "What changes for the business when this works: what is the result you are after?"
+    assert not names_currency("Quel résultat attendez-vous pour l'entreprise avec vos fournisseurs?")
+    assert names_currency("How many euros does it cost?") and names_currency("Is it under 500 €?")
+    assert "names a currency the question does not" not in wording_findings(cat, "Quelle valeur attendez-vous de vos fournisseurs?", canonical)
+    assert "names a currency the question does not" in wording_findings(cat, "How many euros would that save?", canonical)

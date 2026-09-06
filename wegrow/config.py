@@ -33,6 +33,8 @@ class Settings:
 
     # ---- catalogue as data [FR-14] ----
     catalogue_path: str = os.getenv("WG_CATALOGUE", str(ROOT / "catalogues" / "solution_shapes_v1.yaml"))
+    # Domain packs, comma separated YAML paths, merged at load. [FR-22]
+    domain_packs: str = os.getenv("WG_DOMAIN_PACKS", str(ROOT / "catalogues" / "domain_packs" / "bartholdi_v1.yaml"))
 
     # ---- service [FR-16] ----
     host: str = os.getenv("WG_HOST", "127.0.0.1")
@@ -54,6 +56,9 @@ class Settings:
     lakehouse_uri: str = os.getenv("WG_LAKEHOUSE_URI", "/mnt/projects/Deathstar-Lakehouse/lance/Bartholdi")
     table_prefix: str = os.getenv("WG_TABLE_PREFIX", "wg_")
     persist_enabled: bool = os.getenv("WG_PERSIST", "1") == "1"
+
+    # ---- the look: microsoft (default, S6/S7) or wegrow (Arnaud's tokens, S2) [NFR-11] [FR-19] ----
+    theme: str = os.getenv("WG_THEME", "microsoft")
 
     # ---- privacy [NFR-06] ----
     ip_hash_salt: str = os.getenv("WG_IP_SALT", "")

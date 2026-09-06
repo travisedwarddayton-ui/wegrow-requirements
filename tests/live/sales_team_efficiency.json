@@ -10,5 +10,28 @@
     "scope_out": "New prospects are out of scope for the first version, only existing accounts.",
     "current_cost": "Twelve reps times one hour a day, about two hundred and forty hours a month, on deciding rather than selling."
   },
-  "best_option": {"trigger": 0, "input_form": 0, "output_form": 1, "who_acts": 0, "human_decision": 0, "systems_touched": 1, "entity_conflict": 1, "time_direction": 2, "speed_needed": 2, "volume": 1, "exceptions": 0, "knowledge_source": 3, "other_end": 1, "failure_today": 2, "done_today": 0, "detection_today": 1, "history_held": 0}
+  "best_option": {
+    "trigger": 0,
+    "input_form": 0,
+    "output_form": 1,
+    "who_acts": 0,
+    "human_decision": 0,
+    "systems_touched": 1,
+    "entity_conflict": 1,
+    "time_direction": 2,
+    "speed_needed": 2,
+    "volume": 1,
+    "exceptions": 0,
+    "knowledge_source": 3,
+    "other_end": 1,
+    "failure_today": 2,
+    "done_today": 0,
+    "detection_today": 1,
+    "history_held": 0
+  },
+  "opener_states": [
+    "trigger",
+    "who_acts",
+    "done_today"
+  ]
 }

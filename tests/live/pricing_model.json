@@ -10,5 +10,29 @@
     "scope_out": "Customer specific contract prices are out of scope for the first version, only the public list.",
     "current_cost": "Two people for a week every month, so about eighty hours a month, plus the margin lost on the wrong prices."
   },
-  "best_option": {"trigger": 0, "input_form": 0, "output_form": 0, "who_acts": 1, "human_decision": 0, "systems_touched": 1, "entity_conflict": 1, "time_direction": 2, "speed_needed": 3, "volume": 2, "exceptions": 1, "knowledge_source": 0, "other_end": 1, "failure_today": 3, "done_today": 0, "detection_today": 0, "history_held": 0}
+  "best_option": {
+    "trigger": 0,
+    "input_form": 0,
+    "output_form": 0,
+    "who_acts": 1,
+    "human_decision": 0,
+    "systems_touched": 1,
+    "entity_conflict": 1,
+    "time_direction": 2,
+    "speed_needed": 3,
+    "volume": 2,
+    "exceptions": 1,
+    "knowledge_source": 0,
+    "other_end": 1,
+    "failure_today": 3,
+    "done_today": 0,
+    "detection_today": 0,
+    "history_held": 0
+  },
+  "opener_states": [
+    "trigger",
+    "output_form",
+    "volume",
+    "done_today"
+  ]
 }

@@ -1,0 +1,11 @@
+# [NFR-17] USER timer: systemctl --user enable --now wegrow-watch.timer
+[Unit]
+Description=WeGrow watchdog every two minutes
+
+[Timer]
+OnBootSec=2min
+OnUnitActiveSec=2min
+AccuracySec=20s
+
+[Install]
+WantedBy=timers.target

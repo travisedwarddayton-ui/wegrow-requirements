@@ -20,39 +20,64 @@ from ..llm import LLMUnavailable, chat
 
 log = logging.getLogger("wg.chat.llm")
 
-MAX_CANDIDATES = 6
+MAX_CANDIDATES = 20   # a rich opener answers up to fourteen items and every one is read in parallel; a cap of six cut what was plainly stated [FR-02]
 MAX_REQUIREMENTS = 6
 
 # ----------------------------------------------------------------------- scope
 SCOPE_SYSTEM = """You read a person's message and say which of a fixed list of questions it gives information about.
 
 Rules:
-- Include a question when the message contains information that answers it, in whole or in part, even in passing.
+- Include a question when the message contains information that answers it, in whole or in part, even in passing. The hint in brackets after a question says how people usually phrase such an answer.
 - Prefer including over omitting: every question you list is checked separately afterwards against the person's exact words.
 - Do not include a question when the message says nothing about it at all.
 - Return JSON only."""
 
 
-async def scope(message: str, items: Sequence[Evidence], pending: Optional[str]) -> Optional[List[str]]:
-    """Which items does the message answer. None when the model is down."""
+LANGUAGES = ("en", "fr", "es", "de", "it", "pt", "nl")
+LANGUAGE_NAMES = {"en": "English", "fr": "French", "es": "Spanish", "de": "German", "it": "Italian", "pt": "Portuguese", "nl": "Dutch"}
+
+
+def question_with_cue(item: Evidence) -> str:
+    """The canonical question plus the catalogue's cue on how people phrase an
+    answer (item.note). Both readers see it; it is data, not code. [FR-04]"""
+    q = " ".join(item.prompt.split())
+    return f"{q} ({' '.join(item.note.split())})" if item.note else q
+
+
+def in_language(language: str) -> str:
+    """The one line every writing prompt gets: answer in the visitor's language. [FR-24]"""
+    name = LANGUAGE_NAMES.get((language or "").lower())
+    return f"Write in {name}: the person wrote in {name}.\n" if name and name != "English" else ""
+
+
+async def scope(message: str, items: Sequence[Evidence], pending: Optional[str], *, detect_language: bool = False):
+    """Which items does the message answer, and (once) which language the person
+    writes in. Returns (items, language); items None when the model is down."""
     ids = [e.id for e in items]
     if not ids:
-        return []
-    listing = "\n".join(f"- {e.id}: {' '.join(e.prompt.split())}" for e in items)
-    schema = {"type": "object",
-              "properties": {"items": {"type": "array", "items": {"type": "string", "enum": ids}, "maxItems": MAX_CANDIDATES}},
-              "required": ["items"], "additionalProperties": False}
+        return [], ""
+    # the catalogue's cues (item.note) say how people phrase an answer in their own words: data, not code [FR-04]
+    listing = "\n".join(f"- {e.id}: {' '.join(e.prompt.split())}" + (f" ({' '.join(e.note.split())})" if e.note else "") for e in items)
+    props = {"items": {"type": "array", "items": {"type": "string", "enum": ids}, "maxItems": MAX_CANDIDATES}}
+    required = ["items"]
+    if detect_language:
+        props["language"] = {"type": "string", "enum": list(LANGUAGES)}
+        required.append("language")
+    schema = {"type": "object", "properties": props, "required": required, "additionalProperties": False}
     user = f"Questions:\n{listing}\n\nMessage:\n{message}"
     if pending:
         user += f"\n\nThe person was just asked: {pending}"
+    if detect_language:
+        user += "\n\nAlso return \"language\": the language the message is written in."
     try:
         raw = await chat([{"role": "system", "content": SCOPE_SYSTEM}, {"role": "user", "content": user}],
-                         temperature=0.0, max_tokens=120, json_schema=schema, schema_name="scope")
+                         temperature=0.0, max_tokens=140, json_schema=schema, schema_name="scope")
         data = json.loads(raw)
-        return [i for i in data.get("items", []) if i in ids][:MAX_CANDIDATES]
+        lang = data.get("language", "") if detect_language else ""
+        return [i for i in data.get("items", []) if i in ids][:MAX_CANDIDATES], (lang if lang in LANGUAGES else "")
     except (LLMUnavailable, json.JSONDecodeError, TypeError, AttributeError) as e:
         log.warning("scope unavailable: %s", e)
-        return None
+        return None, ""
 
 
 # -------------------------------------------------------------------- classify
@@ -60,9 +85,8 @@ CLASSIFY_SYSTEM = """You map a person's answer onto one of a fixed list of optio
 
 Rules:
 - Choose the option that best matches what they actually said.
-- If they hedged, refused, asked a question back, or said anything that does not
-  clearly match one option, choose the "do not know" option. Never guess.
-- Judge only what they said. Do not infer from what would be typical.
+- People describe their situation in their own words, not in the words of the options: when the message describes something that plainly IS one of the options (for example, it says what gets loaded into a system, who reads the result, or how often something happens), choose that option and quote those words.
+- If they hedged, refused, asked a question back, or said nothing that bears on this question, choose the "do not know" option. Never guess from what would be typical.
 - Also return "quote": the exact words from the message that decide your choice, copied verbatim, at most 25 words. If nothing decides it, choose the "do not know" option and return an empty quote.
 Return JSON only."""
 
@@ -81,7 +105,7 @@ async def classify_grounded(item: Evidence, message: str, question_asked: str = 
                              "confident": {"type": "boolean"}},
               "required": ["state_id", "quote", "confident"], "additionalProperties": False}
     options = "\n".join(f"- {s.id}: {s.label}" for s in item.states)
-    user = (f"Question:\n{question_asked or ' '.join(item.prompt.split())}\n\n"
+    user = (f"Question:\n{question_asked or question_with_cue(item)}\n\n"
             f"Their message:\n{message}\n\nOptions:\n{options}")
     try:
         raw = await chat([{"role": "system", "content": CLASSIFY_SYSTEM}, {"role": "user", "content": user}],
@@ -110,7 +134,8 @@ A requirement is one of:
 Rules, all hard:
 - List only what the message states. Never infer what would be typical, never complete a thought for them.
 - A statement RESTATES its quote in the third person and adds nothing: no system, tool, solution or actor the quote does not name. If the quote describes what happens today, the statement describes what happens today.
-- Each statement is one sentence, at most 30 words.
+- Each statement is one sentence, at most 30 words, in the language the message is written in.
+- Look for every group: an actor, a driver, a use case, what the system must do (functional), the data it reads or writes, and any quality it must meet. List each one the message states; list none it does not.
 - Each statement carries "quote": the exact words from the message it rests on, copied verbatim, a whole clause of at least four words and at most 40. A statement with no words to rest on is not listed.
 - Any number in a statement must appear in its quote.
 - If the message states no requirement, return an empty list.
@@ -129,10 +154,12 @@ def _extract_schema(ext: Extension) -> dict:
             "required": ["requirements"], "additionalProperties": False}
 
 
-async def extract_requirements(message: str, ext: Extension, findings: Sequence[str], existing: Sequence[str]) -> Optional[List[Dict]]:
-    """Requirement statements stated in the message. None when the model is down."""
+async def extract_requirements(message: str, ext: Extension, findings: Sequence[str], existing: Sequence[str],
+                               *, language: str = "") -> Optional[List[Dict]]:
+    """Requirement statements stated in the message, written in the visitor's
+    language so the second reader compares like with like. None when the model is down."""
     tax = "\n".join(f"- {g}: {', '.join(c)}" for g, c in ext.taxonomy.items())
-    user = f"Groups and categories:\n{tax}\n\nMessage:\n{message}"
+    user = f"{in_language(language)}Groups and categories:\n{tax}\n\nMessage:\n{message}"
     if existing:
         user += "\n\nAlready captured (do not repeat):\n" + "\n".join(f"- {s}" for s in existing[-12:])
     if findings:
@@ -155,9 +182,10 @@ async def extract_requirements(message: str, ext: Extension, findings: Sequence[
 # ---------------------------------------------------------------------- verify
 VERIFY_SYSTEM = """You are the second reader of one quote taken from a person's message.
 
-You are given a question, its options, and the quote. Choose the option the quote
-ITSELF supports, reading nothing into it. If the quote does not clearly answer this
-question, choose the "do not know" option. Return JSON only."""
+You are given a question, its options, the quote, and the sentence of the message the
+quote comes from. The sentence is context only: judge the QUOTE, in that sentence,
+reading nothing into it beyond what the sentence makes plain. If the quote, in its
+sentence, does not answer this question, choose the "do not know" option. Return JSON only."""
 
 VERIFY_REQ_SYSTEM = """You check one requirement written from a person's message.
 
@@ -171,14 +199,31 @@ _VERIFY_SCHEMA = {"type": "object", "properties": {"supported": {"type": "boolea
                   "required": ["supported"], "additionalProperties": False}
 
 
-async def verify_claim(item: Evidence, quote: str) -> Optional[str]:
+def sentence_of(message: str, quote: str) -> str:
+    """The sentence(s) of the message that hold the quote's first segment; the
+    whole message when the quote spans sentences or is not found."""
+    import re
+    head = re.split(r"\s*(?:\.\.\.|…)\s*", quote or "")[0].strip().lower()
+    if not head:
+        return message
+    for sent in re.split(r"(?<=[.!?])\s+", message or ""):
+        if head in sent.lower():
+            return sent
+    return message
+
+
+async def verify_claim(item: Evidence, quote: str, message: str = "") -> Optional[str]:
     """Independent second reading, blind to the state the first reader chose:
-    the quote alone is classified again. The state it lands on is returned;
-    None when the model is down. Two readers must agree for a reading to stand."""
+    the quote is classified again, with only its own sentence as context (a
+    quote alone could not tell "load the file into SAP" from a file transfer;
+    the sentence can, and it still cannot see what the first reader chose).
+    The state it lands on is returned; None when the model is down. Two
+    readers must agree for a reading to stand. [FR-08]"""
     schema = {"type": "object", "properties": {"state_id": {"type": "string", "enum": [s.id for s in item.states]}},
               "required": ["state_id"], "additionalProperties": False}
     options = "\n".join(f"- {s.id}: {s.label}" for s in item.states)
-    user = f"Question:\n{' '.join(item.prompt.split())}\n\nOptions:\n{options}\n\nQuote from the message:\n{quote}"
+    user = (f"Question:\n{question_with_cue(item)}\n\nOptions:\n{options}\n\n"
+            f"Sentence:\n{sentence_of(message, quote)}\n\nQuote from the message:\n{quote}")
     try:
         raw = await chat([{"role": "system", "content": VERIFY_SYSTEM}, {"role": "user", "content": user}],
                          temperature=0.0, max_tokens=40, json_schema=schema, schema_name="verify")
@@ -212,10 +257,10 @@ Rules, all of them hard:
 """
 
 
-async def word_question(item: Evidence, topic: str, findings: Sequence[str]) -> Optional[str]:
+async def word_question(item: Evidence, topic: str, findings: Sequence[str], *, language: str = "") -> Optional[str]:
     """Blind to the posterior by construction: it is handed the item and nothing else. [FR-06]"""
     canonical = " ".join(item.prompt.split())
-    context = f"The conversation is about: {topic}.\n" if topic.strip() else ""
+    context = in_language(language) + (f"The conversation is about: {topic}.\n" if topic.strip() else "")
     avoid = ("\nThe previous attempt was rejected because: " + "; ".join(findings) + ". Fix that.") if findings else ""
     user = f"{context}Rewrite this question:\n\n{canonical}{avoid}"
     try:
@@ -241,10 +286,10 @@ Rules, all hard:
 - No praise, no advice, no promises. Under 50 words in total."""
 
 
-async def compose_reply(facts: Sequence[str], question_text: str, findings: Sequence[str]) -> Optional[str]:
+async def compose_reply(facts: Sequence[str], question_text: str, findings: Sequence[str], *, language: str = "") -> Optional[str]:
     recorded = "\n".join(f"- {r}" for r in facts) if facts else "- (nothing new was recorded this turn)"
     avoid = ("\nThe previous attempt was rejected because: " + "; ".join(findings) + ". Fix that.") if findings else ""
-    user = f"Recorded this turn:\n{recorded}\n\nNext question (verbatim):\n{question_text}{avoid}"
+    user = f"{in_language(language)}Recorded this turn:\n{recorded}\n\nNext question (verbatim):\n{question_text}{avoid}"
     try:
         return (await chat([{"role": "system", "content": REPLY_SYSTEM}, {"role": "user", "content": user}],
                            temperature=0.3, max_tokens=200)).strip()
@@ -267,9 +312,9 @@ Rules, all hard: name no shape that is not in the facts; use no number that is n
 promise nothing; sell nothing; do not mention this being generated."""
 
 
-async def narrate(facts: Dict, findings: Sequence[str]) -> Optional[str]:
+async def narrate(facts: Dict, findings: Sequence[str], *, language: str = "") -> Optional[str]:
     avoid = ("\nThe previous attempt was rejected because: " + "; ".join(findings) + ". Fix that.") if findings else ""
-    user = "Facts:\n" + json.dumps(facts, ensure_ascii=False, indent=1) + avoid
+    user = in_language(language) + "Facts:\n" + json.dumps(facts, ensure_ascii=False, indent=1) + avoid
     try:
         return (await chat([{"role": "system", "content": NARRATE_SYSTEM}, {"role": "user", "content": user}],
                            temperature=0.3, max_tokens=420)).strip()

@@ -95,7 +95,7 @@ async def test_streamed_turn_replay_and_closed_door(client, fake):
     pj = (await client.get(f"/pack/{sid}.json")).json()
     assert pj["leader"]["id"] == scenario["shape"] and pj["n_requirements"] >= len(scenario["requirements"])
     page = await client.get(f"/pack/{sid}")
-    assert page.status_code == 200 and "Requirements pack" in page.text and "/static/theme.css" in page.text
+    assert page.status_code == 200 and "Requirements pack" in page.text and "/theme.css" in page.text
     for req in scenario["requirements"]:
         assert req["statement"] in page.text
 
@@ -130,5 +130,5 @@ async def test_input_cap_and_unknown_session(client, fake):
 async def test_page_is_served_at_root(client):
     """[FR-16] the service serves its own page."""
     r = await client.get("/")
-    assert r.status_code == 200 and "Requirements" in r.text and "/static/theme.css" in r.text
-    assert (await client.get("/static/theme.css")).status_code == 200
+    assert r.status_code == 200 and "Requirements" in r.text and "/theme.css" in r.text
+    assert (await client.get("/theme.css")).status_code == 200

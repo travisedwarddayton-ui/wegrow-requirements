@@ -11,6 +11,7 @@ from __future__ import annotations
 import asyncio
 import logging
 import re
+import time
 from typing import Dict, List, Optional, Sequence
 
 from langgraph.config import get_stream_writer
@@ -20,7 +21,7 @@ from engine.controller import advance
 from engine.types import Catalogue
 
 from .. import store
-from ..catalogue import Extension, catalogue as load_catalogue, extension as load_extension, readable_items, unknown_state
+from ..catalogue import Extension, catalogue as load_catalogue, extension as load_extension, match_topics, readable_items, unknown_state
 from ..config import settings
 from . import grounding, llm_calls
 from .ach import enough_to_show, known_readings, observations_from, view
@@ -34,8 +35,16 @@ REPLY_MAX_WORDS = 60
 NARRATION_MAX_WORDS = 190
 WORDING_MAX_WORDS = 40
 WORDING_MAX_CHARS = 240
-LEAK_WORDS = ("hypothes", "probab", "score", "root cause", "shape of the solution", "solution shape")
-CURRENCY_WORDS = ("dollar", "euro", "pound", "usd", "eur", "gbp", "$", "€", "£")
+LEAK_WORDS = ("hypoth", "probab", "score", "root cause", "cause racine", "shape of the solution", "solution shape", "forme de la solution")
+CURRENCY_WORDS = ("dollar", "dollars", "euro", "euros", "pound", "pounds", "usd", "eur", "gbp")
+CURRENCY_SYMBOLS = ("$", "€", "£")
+_CURRENCY_RE = re.compile(r"\b(?:" + "|".join(CURRENCY_WORDS) + r")\b")
+
+
+def names_currency(text: str) -> bool:
+    """Whole words only: "eur" is inside fournisseur, valeur and entrepreneur. [FR-24] [NFR-09]"""
+    low = (text or "").lower()
+    return bool(_CURRENCY_RE.search(low)) or any(sym in low for sym in CURRENCY_SYMBOLS)
 PROMISE_WORDS = ("guarantee", "we will fix", "i will fix", "we will build")
 
 
@@ -52,12 +61,21 @@ def _merge_events(acc: Dict, new: Dict) -> Dict:
     return {"events": (acc.get("events") or []) + (new.get("events") or [])}
 
 
-def _cat() -> Catalogue:
-    return load_catalogue()
+def _cat(state: Optional[TurnState] = None) -> Catalogue:
+    """The catalogue for this conversation: base plus its matched topics' slots. [FR-22]"""
+    return load_catalogue(tuple((state or {}).get("domain_topics") or ()))
 
 
-def _ext() -> Extension:
-    return load_extension()
+def _ext(state: Optional[TurnState] = None) -> Extension:
+    return load_extension(tuple((state or {}).get("domain_topics") or ()))
+
+
+def _progress(state: TurnState, stage: str, detail: str = "") -> Dict:
+    """[FR-23] the visitor sees what is happening while the turn runs; the
+    event carries the seconds since the turn began, so latency is measured
+    per stage, not promised."""
+    return _emit(state, {"type": "progress", "stage": stage, "detail": detail,
+                         "elapsed_s": round(time.time() - float(state.get("t0") or time.time()), 1)})
 
 
 # ----------------------------------------------------------------------- ingest
@@ -65,8 +83,12 @@ def ingest(state: TurnState) -> Dict:
     msg = (state.get("message") or "").strip()[: settings.max_input_chars]
     history = list(state.get("history") or [])
     history.append({"role": "visitor", "text": msg, "seq": state.get("turn_seq", 0)})
+    topics = list(state.get("domain_topics") or [])
+    if int(state.get("turn_seq", 0)) <= 1:
+        # [FR-22] the topic in the visitor's few words and the opener decide which pack topics apply
+        topics = sorted(set(topics) | set(match_topics(f"{state.get('topic', '')} {msg}")))
     return {
-        "message": msg, "history": history,
+        "message": msg, "history": history, "t0": time.time(), "domain_topics": topics,
         "candidates": [], "claims": [], "req_candidates": [], "claims_verified": [], "reqs_verified": [],
         "grounded": [], "dropped": [], "reqs_grounded": [], "reqs_dropped": [],
         "extract_attempt": 0, "req_attempt": 0, "req_findings": [],
@@ -81,17 +103,21 @@ def ingest(state: TurnState) -> Dict:
 # ------------------------------------------------------------------------ scope
 async def scope(state: TurnState) -> Dict:
     """[FR-02] which open items does the message speak to."""
-    cat = _cat()
+    cat = _cat(state)
     pending = state.get("pending")
     items = readable_items(cat, state.get("observations") or [], pending)
     if not state.get("message"):
         return {"candidates": [pending] if pending else []}
-    found = await llm_calls.scope(state["message"], items, pending)
+    found, language = await llm_calls.scope(state["message"], items, pending, detect_language=not state.get("language"))
     if found is None:
         found = []
     if pending and pending not in found:
         found = [pending] + found
-    return {"candidates": found[: llm_calls.MAX_CANDIDATES]}
+    out = {"candidates": found[: llm_calls.MAX_CANDIDATES]}
+    if language and not state.get("language"):
+        out["language"] = language          # [FR-24] the visitor's language, read once, kept for the conversation
+    out = {**out, **_progress(state, "reading", f"{len(out['candidates'])} points to read")}
+    return out
 
 
 def is_option_click(cat: Catalogue, message: str) -> bool:
@@ -106,11 +132,12 @@ def fan_out(state: TurnState):
     if not state.get("message"):
         return "verify"
     sends = []
-    if not is_option_click(_cat(), state["message"]):
+    if not is_option_click(_cat(state), state["message"]):
         sends.append(Send("extract", {"message": state["message"], "requirements": state.get("requirements") or [],
-                                      "req_findings": [], "req_attempt": state.get("req_attempt", 0)}))
+                                      "req_findings": [], "req_attempt": state.get("req_attempt", 0),
+                                      "language": state.get("language", ""), "domain_topics": state.get("domain_topics") or []}))
     for c in state.get("candidates") or []:
-        sends.append(Send("classify", {"message": state["message"], "evidence_id": c,
+        sends.append(Send("classify", {"message": state["message"], "evidence_id": c, "domain_topics": state.get("domain_topics") or [],
                                        "question_asked": state.get("question_asked", "") if c == state.get("pending") else ""}))
     return sends or "verify"
 
@@ -132,7 +159,7 @@ def slot_claim(item, message: str, is_pending: bool) -> Optional[Claim]:
 
 
 async def classify(payload: Dict) -> Dict:
-    cat = _cat()
+    cat = _cat(payload)
     item = cat.item(payload["evidence_id"])
     direct = slot_claim(item, payload["message"], bool(payload.get("question_asked")))
     if direct is not None:
@@ -144,7 +171,8 @@ async def classify(payload: Dict) -> Dict:
 async def extract(payload: Dict) -> Dict:
     """[FR-02] [FR-03] requirement statements stated in the message."""
     existing = [r["statement"] for r in payload.get("requirements") or []]
-    found = await llm_calls.extract_requirements(payload["message"], _ext(), payload.get("req_findings") or [], existing)
+    found = await llm_calls.extract_requirements(payload["message"], _ext(payload), payload.get("req_findings") or [], existing,
+                                                 language=payload.get("language", ""))
     return {"req_candidates": found or [], "req_attempt": int(payload.get("req_attempt", 0)) + 1}
 
 
@@ -154,9 +182,12 @@ async def verify(state: TurnState) -> Dict:
     does the quote support it at all. Heuer's discipline applied to the reader
     itself: a confident reading of the wrong sentence is manufactured
     evidence. [FR-08]"""
-    cat = _cat()
+    cat = _cat(state)
+    msg = state.get("message", "")
     done = {(c["evidence_id"], c.get("source")) for c in state.get("claims_verified") or []}
     out: List[Claim] = list(state.get("claims_verified") or [])
+    prog = _progress(state, "checking", "checking every reading against your words")
+    to_read: List[Claim] = []
     for c in state.get("claims") or []:
         if (c["evidence_id"], c.get("source")) in done:
             continue
@@ -168,7 +199,10 @@ async def verify(state: TurnState) -> Dict:
         if c["state_id"] == unknown_state(item) or grounding.norm(c["quote"]) == grounding.norm(item.state(c["state_id"]).label):
             out.append(c)          # option clicks verify themselves
             continue
-        second = await llm_calls.verify_claim(item, c["quote"])
+        to_read.append(c)
+    # every second reading in parallel: the turn costs the slowest reading, not the sum [FR-23] [NFR-10]
+    seconds = await asyncio.gather(*(llm_calls.verify_claim(cat.item(c["evidence_id"]), c["quote"], msg) for c in to_read))
+    for c, second in zip(to_read, seconds):
         if second is not None and second != c["state_id"]:
             out.append({**c, "confident": False, "why": f"second reading disagrees ({second})"})
         else:
@@ -176,24 +210,27 @@ async def verify(state: TurnState) -> Dict:
 
     rdone = {(r.get("statement"), r.get("source")) for r in state.get("reqs_verified") or []}
     rout: List[ReqCandidate] = list(state.get("reqs_verified") or [])
+    to_check: List[ReqCandidate] = []
     for r in state.get("req_candidates") or []:
         key = (r.get("statement"), r.get("source"))
         if key in rdone:
             continue
         rdone.add(key)
-        if not r.get("quote") or not r.get("statement") or not grounding.quote_in(state.get("message", ""), r.get("quote", "")):
+        if not r.get("quote") or not r.get("statement") or not grounding.quote_in(msg, r.get("quote", "")):
             rout.append(r)          # the deterministic gate will drop it; no model call spent
             continue
-        ok = await llm_calls.verify_requirement(r["statement"], r["quote"], state.get("message", ""))
+        to_check.append(r)
+    oks = await asyncio.gather(*(llm_calls.verify_requirement(r["statement"], r["quote"], msg) for r in to_check))
+    for r, ok in zip(to_check, oks):
         rout.append({**r, "confident": False, "why": "quote does not state the statement"} if ok is False else r)
-    return {"claims_verified": out, "reqs_verified": rout}
+    return {"claims_verified": out, "reqs_verified": rout, **prog}
 
 
 # ------------------------------------------------------------------ ground gate
 def ground_gate(state: TurnState) -> Dict:
     """[FR-08] the deterministic rules, from grounding.py, applied to this turn."""
-    cat = _cat()
-    ext = _ext()
+    cat = _cat(state)
+    ext = _ext(state)
     msg = state.get("message") or ""
     known = {o["evidence_id"]: o["state_id"] for o in state.get("observations") or []}
     grounded: List[Claim] = []
@@ -254,7 +291,7 @@ def after_ground(state: TurnState) -> str:
 async def refine_extract(state: TurnState) -> Dict:
     """One more reading of the message against the question just asked. It
     goes through the same quote rule and second reading as any other claim."""
-    cat = _cat()
+    cat = _cat(state)
     item = cat.item(state["pending"])
     direct = slot_claim(item, state.get("message", ""), True)
     if direct is not None:
@@ -266,7 +303,7 @@ async def refine_extract(state: TurnState) -> Dict:
 async def refine_requirements(state: TurnState) -> Dict:
     """Extraction again with the gate's findings as instructions. Budgeted."""
     existing = [r["statement"] for r in state.get("requirements") or []] + [r["statement"] for r in state.get("reqs_grounded") or []]
-    found = await llm_calls.extract_requirements(state.get("message", ""), _ext(), state.get("req_findings") or [], existing)
+    found = await llm_calls.extract_requirements(state.get("message", ""), _ext(state), state.get("req_findings") or [], existing)
     cands = [{**r, "source": "refine"} for r in (found or [])]
     return {"req_candidates": cands, "req_attempt": state.get("req_attempt", 0) + 1, "req_findings": []}
 
@@ -275,8 +312,8 @@ async def refine_requirements(state: TurnState) -> Dict:
 def commit(state: TurnState) -> Dict:
     """Observations one per item, last known wins; requirements keyed by
     content hash; a capture slot answered becomes a requirement. [FR-02] [NFR-01]"""
-    cat = _cat()
-    ext = _ext()
+    cat = _cat(state)
+    ext = _ext(state)
     turn = state.get("turn_seq", 0)
     sid = state.get("session_id", "")
     for d in state.get("dropped") or []:
@@ -366,9 +403,9 @@ def commit(state: TurnState) -> Dict:
 # ------------------------------------------------------------- ach and decide
 def ach_update(state: TurnState) -> Dict:
     """[FR-07] the board, hidden until the minimum readings exist."""
-    cat = _cat()
+    cat = _cat(state)
     rows = state.get("observations") or []
-    v = view(cat, _ext(), rows, state.get("prev_posterior") or {})
+    v = view(cat, _ext(state), rows, state.get("prev_posterior") or {})
     ready = enough_to_show(cat, rows)
     ev = _emit(state, {"type": "hypotheses", "ready": ready,
                        "ranked": v["ranked"] if ready else [], "leader": v["leader"] if ready else None,
@@ -382,7 +419,7 @@ def ach_update(state: TurnState) -> Dict:
 
 def decide(state: TurnState) -> Dict:
     """[FR-05] [FR-06] the controller; the budget counts questions put, not evidence held."""
-    cat = _cat()
+    cat = _cat(state)
     step = advance(cat, observations_from(state.get("observations") or []),
                    questions_asked=max(0, int(state.get("turn_seq", 0)) - 1))
     return {"step": {"done": step.done, "evidence_id": step.evidence.id if step.evidence else None,
@@ -393,12 +430,16 @@ def after_decide(state: TurnState) -> str:
     return "conclude" if state["step"]["done"] else "word_question"
 
 
+
+
 # ------------------------------------------------------------- question wording
 async def word_question(state: TurnState) -> Dict:
-    cat = _cat()
+    cat = _cat(state)
     item = cat.item(state["step"]["evidence_id"])
-    cand = await llm_calls.word_question(item, state.get("topic", ""), state.get("wording_findings") or [])
-    return {"wording_candidate": cand or "", "wording_attempt": state.get("wording_attempt", 0) + 1}
+    prog = _progress(state, "writing", "wording the next question") if not state.get("wording_attempt") else {}
+    cand = await llm_calls.word_question(item, state.get("topic", ""), state.get("wording_findings") or [],
+                                         language=state.get("language", ""))
+    return {"wording_candidate": cand or "", "wording_attempt": state.get("wording_attempt", 0) + 1, **prog}
 
 
 def wording_findings(cat: Catalogue, cand: str, canonical: str) -> List[str]:
@@ -413,7 +454,7 @@ def wording_findings(cat: Catalogue, cand: str, canonical: str) -> List[str]:
     low = cand.lower()
     if any(w in low for w in LEAK_WORDS):
         out.append("mentions the method")
-    if any(w in low for w in CURRENCY_WORDS) and not any(w in canonical.lower() for w in CURRENCY_WORDS):
+    if names_currency(cand) and not names_currency(canonical):
         out.append("names a currency the question does not")
     for h in cat.hypotheses:
         if h.name.lower() in low:
@@ -422,7 +463,7 @@ def wording_findings(cat: Catalogue, cand: str, canonical: str) -> List[str]:
 
 
 def wording_gate(state: TurnState) -> Dict:
-    cat = _cat()
+    cat = _cat(state)
     item = cat.item(state["step"]["evidence_id"])
     canonical = " ".join(item.prompt.split())
     cand = state.get("wording_candidate") or ""
@@ -449,7 +490,7 @@ def after_wording(state: TurnState) -> str:
 
 # ----------------------------------------------------------------------- reply
 def _facts(state: TurnState) -> List[str]:
-    cat = _cat()
+    cat = _cat(state)
     out = []
     for c in state.get("committed_now") or []:
         item = cat.item(c["evidence_id"])
@@ -464,7 +505,8 @@ def _facts(state: TurnState) -> List[str]:
 
 
 async def compose_reply(state: TurnState) -> Dict:
-    cand = await llm_calls.compose_reply(_facts(state), state["question"]["text"], state.get("reply_findings") or [])
+    cand = await llm_calls.compose_reply(_facts(state), state["question"]["text"], state.get("reply_findings") or [],
+                                         language=state.get("language", ""))
     return {"reply_candidate": cand or "", "reply_attempt": state.get("reply_attempt", 0) + 1}
 
 
@@ -492,7 +534,7 @@ def reply_findings(cat: Catalogue, cand: str, question: str, facts: Sequence[str
 
 
 def reply_gate(state: TurnState) -> Dict:
-    cat = _cat()
+    cat = _cat(state)
     cand = (state.get("reply_candidate") or "").strip()
     q = state["question"]["text"]
     findings = reply_findings(cat, cand, q, _facts(state))
@@ -512,14 +554,16 @@ def after_reply(state: TurnState) -> str:
 # -------------------------------------------------------------------- conclude
 def conclude(state: TurnState) -> Dict:
     """[FR-09] the pack, deterministic."""
-    pack = build_pack(_cat(), _ext(), state.get("observations") or [], state.get("requirements") or [],
+    pack = build_pack(_cat(state), _ext(state), state.get("observations") or [], state.get("requirements") or [],
                       questions_put=max(0, int(state.get("turn_seq", 0)) - 1),
-                      stop_reason=state["step"]["stop_reason"], session_id=state.get("session_id", ""))
+                      stop_reason=state["step"]["stop_reason"], session_id=state.get("session_id", ""),
+                      language=state.get("language", ""))
     return {"pack": pack, **_emit(state, {"type": "pack", **pack})}
 
 
 async def narrate(state: TurnState) -> Dict:
-    cand = await llm_calls.narrate(facts_for_narration(state["pack"]), state.get("narration_findings") or [])
+    cand = await llm_calls.narrate(facts_for_narration(state["pack"]), state.get("narration_findings") or [],
+                                   language=state.get("language", ""))
     return {"narration_candidate": cand or "", "narration_attempt": state.get("narration_attempt", 0) + 1}
 
 
@@ -528,12 +572,18 @@ _NUMBER_WORDS = {0: "no", 1: "one", 2: "two", 3: "three", 4: "four", 5: "five", 
                  17: "seventeen", 18: "eighteen", 19: "nineteen", 20: "twenty"}
 
 
+_NUMBER_WORDS_FR = {0: "aucun|aucune|zéro", 1: "un|une", 2: "deux", 3: "trois", 4: "quatre", 5: "cinq", 6: "six", 7: "sept",
+                    8: "huit", 9: "neuf", 10: "dix", 11: "onze", 12: "douze", 13: "treize", 14: "quatorze", 15: "quinze",
+                    16: "seize", 17: "dix-sept", 18: "dix-huit", 19: "dix-neuf", 20: "vingt"}
+
+
 def _states_count(text: str, n: int) -> bool:
+    """A count as a figure or as a word, in English or French. [FR-24]"""
     low = text.lower()
     if re.search(rf"(?<!\d){int(n)}(?!\d)", low):
         return True
-    word = _NUMBER_WORDS.get(int(n))
-    return bool(word) and re.search(rf"\b{word}\b", low) is not None
+    words = "|".join(w for w in (_NUMBER_WORDS.get(int(n), ""), _NUMBER_WORDS_FR.get(int(n), "")) if w)
+    return bool(words) and re.search(rf"\b(?:{words})\b", low) is not None
 
 
 def narration_findings(cat: Catalogue, cand: str, facts: Dict) -> List[str]:
@@ -564,7 +614,7 @@ def narration_findings(cat: Catalogue, cand: str, facts: Dict) -> List[str]:
 
 
 def narration_gate(state: TurnState) -> Dict:
-    cat = _cat()
+    cat = _cat(state)
     facts = facts_for_narration(state["pack"])
     cand = (state.get("narration_candidate") or "").strip()
     findings = narration_findings(cat, cand, facts)

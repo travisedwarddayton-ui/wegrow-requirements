@@ -1,4 +1,6 @@
-/* Microsoft house theme. [NFR-11]
+/* Microsoft house theme, the default. [NFR-11] [FR-19]
+   Served at /theme.css when WG_THEME=microsoft; theme-wegrow.css is the
+   alternative, same variable names, generated from Arnaud Sliwa's tokens.
    Tokens grounded on the live www.microsoft.com by reading computed styles
    out of a headless Chromium on 2026-08-24 (ai-readiness-diagnostic,
    docs/STATE_20260901_BUILD.md), reused verbatim across the estate. Segoe UI
@@ -13,6 +15,7 @@
   --line:#e3e3e3; --line-strong:#8a8886;
   --good:#0e6b3d; --warn:#a8522c; --warn-bg:#fdf6f3;
   --sq-red:#F25022; --sq-green:#7FBA00; --sq-blue:#00A4EF; --sq-yellow:#FFB900;
+  --btn-ink:#fff; --radius-btn:0; --radius-card:0; --radius-panel:0; --radius-input:0; --shadow-panel:none;
   --display:"Segoe UI Variable Display","Segoe UI",SegoeUI,Selawik,"Open Sans","Helvetica Neue",Helvetica,Arial,sans-serif;
   --sans:"Segoe UI Variable Text","Segoe UI",SegoeUI,Selawik,"Open Sans","Helvetica Neue",Helvetica,Arial,sans-serif;
 }
@@ -37,14 +40,14 @@ a{color:var(--blue-link)}
 .topbar nav a:hover{color:var(--blue-link)}
 .eyebrow{font-size:12px;font-weight:600;letter-spacing:.1em;text-transform:uppercase;color:var(--blue-link)}
 .bar{display:block;width:36px;height:3px;background:var(--blue);margin-bottom:10px}
-.btn{display:inline-block;background:var(--blue);color:#fff;font-weight:600;padding:10px 20px;border:1px solid var(--blue);text-decoration:none;font-family:var(--sans);font-size:15px;cursor:pointer;letter-spacing:-.02em}
+.btn{display:inline-block;background:var(--blue);color:var(--btn-ink);border-radius:var(--radius-btn);font-weight:600;padding:10px 20px;border:1px solid var(--blue);text-decoration:none;font-family:var(--sans);font-size:15px;cursor:pointer;letter-spacing:-.02em}
 .btn:hover{background:var(--blue-hover);border-color:var(--blue-hover)}
 .btn:active{background:var(--blue-press);border-color:var(--blue-press)}
 .btn[disabled]{background:var(--gray);border-color:var(--line);color:var(--muted);cursor:default}
 .btn.ghost{background:var(--surface);color:var(--blue-link);border-color:var(--line-strong)}
 .btn.ghost:hover{background:var(--tint)}
-.chip{display:inline-block;font-size:12px;font-weight:600;padding:2px 8px;background:var(--chip-bg);color:var(--chip-line);border:1px solid var(--chip-bg);letter-spacing:0}
-.tile{background:var(--panel);padding:16px 18px;border-top:3px solid var(--blue)}
+.chip{display:inline-block;border-radius:var(--radius-btn);font-size:12px;font-weight:600;padding:2px 8px;background:var(--chip-bg);color:var(--chip-line);border:1px solid var(--chip-bg);letter-spacing:0}
+.tile{background:var(--panel);padding:16px 18px;border-top:3px solid var(--blue);border-radius:var(--radius-panel);box-shadow:var(--shadow-panel)}
 .tile h3{font-size:15px;margin-bottom:8px}
 .muted{color:var(--muted)}
 .small{font-size:13px}

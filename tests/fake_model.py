@@ -33,14 +33,19 @@ class FakeModel:
         self.calls.append(schema_name if json_schema else system[:24])
         cat = catalogue()
         if schema_name == "scope":
-            msg = user.split("Message:\n", 1)[1].split("\n\nThe person was just asked:")[0].strip()
+            body = user.split("Message:\n", 1)[1]
+            msg = body.split("\n\nThe person was just asked:")[0].split("\n\nAlso return")[0].strip()
             ids = re.findall(r"^- ([a-z_]+):", user.split("Message:\n", 1)[0], flags=re.M)
             found = []
             for eid in ids:
                 item = cat.item(eid)
                 if any(st.label.lower() == msg.lower() for st in item.states) or eid in self.readings.get(msg, {}):
                     found.append(eid)
-            return json.dumps({"items": found})
+            out = {"items": found}
+            if "language" in (json_schema or {}).get("properties", {}):
+                low = f" {msg.lower()} "
+                out["language"] = "fr" if any(w in low for w in (" nous ", " chaque ", " fournisseur", " les ", " une ")) else "en"
+            return json.dumps(out)
         if schema_name == "grounded_classification":
             msg = user.split("Their message:\n", 1)[1].split("\n\nOptions:")[0].strip()
             options = re.findall(r"^- ([a-z_0-9]+):", user.split("Options:\n", 1)[1], flags=re.M)

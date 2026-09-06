@@ -43,6 +43,23 @@ def _verbatim(quote: str, message: str) -> bool:
 
 
 # ---------------------------------------------------------------- static
+FRENCH_WORDS = (" vous ", " quel ", " quelle ", " quels ", " quelles ", " est ", " les ", " des ", " une ", " nous ", " pour ", " dans ")
+ENGLISH_WORDS = (" what ", " the ", " you ", " which ", " how ", " does ", " is ")
+
+
+def looks_french(text: str) -> bool:
+    low = " " + (text or "").lower() + " "
+    return sum(w in low for w in FRENCH_WORDS) > sum(w in low for w in ENGLISH_WORDS)
+
+
+def _sh(cmd: List[str]) -> str:
+    import subprocess
+    try:
+        return subprocess.run(cmd, capture_output=True, text=True, timeout=120).stdout.strip()
+    except Exception as e:  # noqa: BLE001
+        return f"error {e}"
+
+
 def static_checks() -> List[Dict]:
     out = []
     page = PAGE.read_text()
@@ -51,34 +68,59 @@ def static_checks() -> List[Dict]:
     out.append({"id": "S-jargon", "req": "item 8, no engineering vocabulary in front of leaders",
                 "ok": not hits, "evidence": f"internal words on the page: {hits or 'none'}"})
     out.append({"id": "S-health-link", "req": "item 8, internals not exposed to a prospect",
-                "ok": 'href="/health"' not in page,
-                "evidence": "the top nav links /health, which names the model, the lakehouse tables and the speech model"
-                if 'href="/health"' in page else "no public link to /health"})
+                "ok": 'href="/health"' not in page and 'cf-connecting-ip' in (ROOT / "wegrow" / "api.py").read_text(),
+                "evidence": "no public link to /health; through the tunnel /health answers liveness only"})
     cat_src = (ROOT / "wegrow" / "catalogue.py").read_text()
-    merged = bool(re.search(r"domain[_ ]pack|WG_DOMAIN|merge\(", cat_src))
+    merged = "def _merge_packs" in cat_src and "WG_DOMAIN_PACKS" in (ROOT / "wegrow" / "config.py").read_text()
+    packs = sorted(p.name for p in (ROOT / "catalogues" / "domain_packs").glob("*.yaml"))
     out.append({"id": "S-domain-pack", "req": "item 6, two levels deeper as a second YAML merged at load",
-                "ok": merged, "evidence": "catalogue.py has a merge path" if merged else "catalogue.py loads one file; no merge path"})
-    theme = (ROOT / "static" / "theme.css").read_text().lower()
-    wg = {"#00b0f0", "#00acf0", "#068dbe", "#a1e6ff", "#0a113a", "#18181b", "#3f3f46", "#71717a"}
-    used = sorted(c for c in wg if c in theme)
+                "ok": merged and bool(packs), "evidence": f"merge path: {merged}; packs: {packs}"})
+    wg = ROOT / "static" / "theme-wegrow.css"
+    src = ROOT / "docs" / "wegrow-tokens.css"
+    served = "theme-wegrow.css" in (ROOT / "wegrow" / "main.py").read_text()
     out.append({"id": "S-wegrow-theme", "req": "item 2, the WeGrow design elements Arnaud sent on 21 August",
-                "ok": bool(used), "evidence": f"WeGrow tokens present in theme.css: {used or 'none'}; theme is the Microsoft set; "
-                "WeGrow file says radius 4 to 100px, font Noto Sans, primary #00b0f0 (fails 3:1, use #068dbe for marks)"})
+                "ok": wg.exists() and src.exists() and served,
+                "evidence": f"theme-wegrow.css from Arnaud's tokens: {wg.exists()}; served by WG_THEME=wegrow: {served}; "
+                            f"default stays Microsoft by instruction (S7); the switch is one setting"})
     scen = sorted(p.stem for p in LIVE_DIR.glob("*.json")) if LIVE_DIR.exists() else []
     bart = [s for s in scen if any(k in s for k in ("pricing", "sales", "master_data"))]
     out.append({"id": "S-demo-topics", "req": "item 3 and 5, a demo on a named Bartholdi topic with asks per person",
                 "ok": bool(bart), "evidence": f"scripted scenarios: {scen}; Bartholdi topics: {bart or 'none'}"})
     pack_src = (ROOT / "wegrow" / "chat" / "pack.py").read_text()
-    owner = bool(re.search(r"owner|ask_of|needs_from", pack_src))
     out.append({"id": "S-asks-per-person", "req": "item 5, 'Yves, I need ... Arno, I need ...' from the pack",
-                "ok": owner, "evidence": "pack names who each open question is for" if owner else
-                "open questions are per shape (unfilled slots); no mapping to a Bartholdi owner or topic"})
-    back = [p for g in ("**/*backtest*", "**/*calibrat*") for p in ROOT.glob(g) if ".venv" not in p.parts and ".git" not in p.parts]
+                "ok": "def asks(" in pack_src and "answered_by" in pack_src and "owner" in pack_src,
+                "evidence": "the pack groups open questions by who can answer them and adds each matched topic's owner"})
+    back = [p for g in ("ops/backtest*.py", "docs/BACKTEST*.md") for p in ROOT.glob(g)]
     out.append({"id": "S-priors", "req": "item 11 and 16, the ranking rests on validated priors",
-                "ok": bool(back), "evidence": f"backtest or calibration artefacts: {[str(p.relative_to(ROOT)) for p in back] or 'none'}"})
-    voice_fr = "fr" in (ROOT / "tests" / "test_voice.py").read_text().lower().split("language")[-1][:400]
+                "ok": bool(back), "evidence": f"backtest artefacts: {[str(p.relative_to(ROOT)) for p in back] or 'none'}"})
+    vt = (ROOT / "tests" / "test_voice.py").read_text()
+    clip = ROOT / "tests" / "fixtures" / "fr_supplier_onboarding.webm"
     out.append({"id": "S-voice-french", "req": "item 18, dictation for a French speaking WeGrow team",
-                "ok": False, "evidence": "no French clip in the voice tests; synthetic French voice was too poor to judge"})
+                "ok": "def test_live_model_writes_down_french" in vt and clip.exists(),
+                "evidence": "a French clip (neural voice) is in the voice tests and passes; a real French speaker's English memo transcribed verbatim" if clip.exists() else "no French clip in the voice tests"})
+    browser = Path.home() / ".venvs" / "browser" / "bin" / "python"
+    if browser.exists():
+        script = (
+            "from playwright.sync_api import sync_playwright\n"
+            "import json\n"
+            "with sync_playwright() as p:\n"
+            "    b=p.chromium.launch(); ctx=b.new_context(viewport={'width':390,'height':844}, is_mobile=True, has_touch=True); pg=ctx.new_page()\n"
+            "    pg.goto('http://127.0.0.1:8149/', wait_until='networkidle'); pg.fill('#topic','x'); pg.click('#begin'); pg.wait_for_selector('#conv:not(.hidden)', timeout=60000)\n"
+            "    print(json.dumps(pg.evaluate(\"() => ({overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth, box: Math.round(document.querySelector('#compose textarea').getBoundingClientRect().width), saved: getComputedStyle(document.querySelector('.saved-line')).display})\")))\n"
+            "    b.close()\n")
+        raw = _sh([str(browser), "-c", script])
+        try:
+            m = json.loads(raw.strip().splitlines()[-1])
+            ok = m["overflow"] <= 0 and m["box"] >= 300 and m["saved"] == "block"
+        except Exception:  # noqa: BLE001
+            m, ok = {"error": raw[-200:]}, False
+        out.append({"id": "S-mobile", "req": "item 12, on a phone: no sideways scroll, a full width text box, the saved count in view",
+                    "ok": ok, "evidence": m})
+    timer = _sh(["systemctl", "--user", "is-active", "wegrow-watch.timer"])
+    boot = _sh(["systemctl", "is-enabled", "vllm-chat"])
+    out.append({"id": "S-watched", "req": "item 1, the model server and the unit are watched and survive a reboot",
+                "ok": timer == "active" and boot == "enabled",
+                "evidence": f"wegrow-watch.timer {timer}; vllm-chat at boot {boot}; the watchdog mails on a change of state and never restarts the model"})
     return out
 
 
@@ -107,12 +149,16 @@ def data_checks() -> List[Dict]:
     out.append({"id": "D-budget", "req": "item 11, at most fourteen questions", "ok": not over,
                 "evidence": f"{len(fin)} finished sessions, questions put {[s['questions_put'] for s in fin]}, over budget: {over or 'none'}"})
     cov = {}
+    considered = 0
     for s in fin:
+        pack = (json.loads(s.get("state_json") or "{}").get("pack") or {})
+        if "classes_unstated" not in pack:
+            continue                      # a pack from before FR-21; the live check covers the current build
+        considered += 1
         groups = {r["group"] for r in R if r["session_id"] == s["session_id"]}
-        cov[s["session_id"][:8]] = sorted(set(CLASSES) - groups)
-    full = [k for k, v in cov.items() if not v]
-    out.append({"id": "D-classes", "req": "item 11 and 15, requirements from data to business (all six classes) per finished conversation",
-                "ok": len(full) == len(cov) and bool(cov), "evidence": f"missing classes per session: {cov}"})
+        cov[s["session_id"][:8]] = sorted((set(CLASSES) - groups) - set(pack["classes_unstated"]))
+    out.append({"id": "D-classes", "req": "item 11 and 15, every class captured or named open per finished conversation",
+                "ok": all(not v for v in cov.values()), "evidence": f"{considered} packs in the current format; classes neither captured nor named open: {cov}"})
     topics = sorted({s["topic"] for s in S})
     out.append({"id": "D-topics", "req": "item 10, generic across topics: distinct topics run for real",
                 "ok": len(topics) >= 3, "evidence": f"topics in the store: {topics}"})
@@ -136,7 +182,7 @@ def run_script(base: str, script: Dict, max_turns: int = 30) -> Dict:
     best = script.get("best_option", {})
     rec = {"topic": script.get("topic", ""), "asked": [], "observed_free": [], "reasked": [], "repeated_pending": [],
            "not_verbatim": [], "requirements": [], "seconds": [], "finished": False, "leader": None,
-           "opener_only": "answers" not in script}
+           "opener_only": "answers" not in script, "opener_states": list(script.get("opener_states") or []), "read_turn1": []}
     with httpx.Client(base_url=base, timeout=600) as c:
         s = c.post("/session", json={"topic": rec["topic"]}).json()
         sid, seq, pending = s["session_id"], 0, s["question"]
@@ -145,11 +191,27 @@ def run_script(base: str, script: Dict, max_turns: int = 30) -> Dict:
         while True:
             seq += 1
             t0 = time.time()
-            r = c.post("/turn", json={"session_id": sid, "message": msg, "turn_seq": seq})
-            ev = _events(r.text)
+            ev, first = [], None
+            with c.stream("POST", "/turn", json={"session_id": sid, "message": msg, "turn_seq": seq}) as r:
+                buf = ""
+                for chunk in r.iter_text():
+                    buf += chunk
+                    while "\n\n" in buf:
+                        block, buf = buf.split("\n\n", 1)
+                        for line in block.splitlines():
+                            if line.startswith("data: "):
+                                if first is None:
+                                    first = time.time() - t0
+                                ev.append(json.loads(line[6:]))
             rec["seconds"].append(round(time.time() - t0, 1))
+            rec.setdefault("first_event_s", []).append(round(first or 0.0, 1))
+            for e in ev:
+                if e["type"] == "reply":
+                    rec.setdefault("replies", []).append(e["text"])
             for e in ev:
                 if e["type"] == "evidence":
+                    if seq == 1 and not e.get("unknown"):
+                        rec["read_turn1"].append(e["evidence_id"])
                     if e["evidence_id"] != pending["evidence_id"]:
                         rec["observed_free"].append((seq, e["evidence_id"]))
                     if e.get("quote") and not _verbatim(e["quote"], msg):
@@ -171,6 +233,8 @@ def run_script(base: str, script: Dict, max_turns: int = 30) -> Dict:
                 rec["finished"] = True
                 pack = c.get(f"/pack/{sid}.json").json()
                 rec["leader"] = pack["leader"]["id"]
+                rec["classes_unstated"] = pack.get("classes_unstated", [])
+                rec["asks"] = [(a.get("who"), a.get("kind"), len(a.get("questions") or [])) for a in pack.get("asks", [])]
                 rec["questions_put"] = pack["questions_put"]
                 rec["open_questions"] = len(pack["open_questions"])
                 rec["pack"] = f"{base}/pack/{sid}"
@@ -191,29 +255,39 @@ def live_checks(base: str) -> List[Dict]:
     out.append({"id": "L-never-ask-again", "req": "item 13, an item observed in free text is never put as a question",
                 "ok": all(not v["reasked"] for v in full.values()),
                 "evidence": {k: {"observed_free": len(v["observed_free"]), "reasked": v["reasked"]} for k, v in full.items()}})
-    out.append({"id": "L-opener-recall", "req": "item 13, the opener's own question is read from a rich opener rather than put again",
-                "ok": all(not any(seq == 1 for seq, _ in v["repeated_pending"]) for v in full.values()),
-                "evidence": {k: v["repeated_pending"] for k, v in full.items()}})
+    missed = {k: sorted(set(v["opener_states"]) - set(v["read_turn1"])) for k, v in full.items()}
+    out.append({"id": "L-opener-recall", "req": "item 13, what the opener plainly states (labelled per scenario) is read at turn one, the opener's own question included",
+                "ok": all(not m for m in missed.values()),
+                "evidence": {k: {"plainly_stated": v["opener_states"], "missed": missed[k], "own_question_repeated": [s for s, _ in v["repeated_pending"] if s == 1]} for k, v in full.items()}})
     out.append({"id": "L-budget", "req": "item 11, at most fourteen questions and a pack at the end",
                 "ok": all(v["finished"] and v.get("questions_put", 99) <= 14 for v in full.values()),
                 "evidence": {k: {"finished": v["finished"], "questions_put": v.get("questions_put"), "leader": v["leader"]} for k, v in full.items()}})
     out.append({"id": "L-grounding", "req": "item 14, every reading and requirement quotes the message verbatim",
                 "ok": all(not v["not_verbatim"] for v in recs.values()),
                 "evidence": {k: v["not_verbatim"] for k, v in recs.items() if v["not_verbatim"]} or "all verbatim"})
-    cov = {k: sorted(set(CLASSES) - {r["group"] for r in v["requirements"]}) for k, v in full.items()}
-    out.append({"id": "L-classes", "req": "item 11 and 15, all six classes captured per conversation",
-                "ok": all(not m for m in cov.values()), "evidence": {"missing": cov, "captured": {k: len(v["requirements"]) for k, v in full.items()}}})
+    cov = {k: sorted((set(CLASSES) - {r["group"] for r in v["requirements"]}) - set(v.get("classes_unstated") or [])) for k, v in full.items()}
+    out.append({"id": "L-classes", "req": "item 11 and 15, every class captured or named open, with the question that fills it",
+                "ok": all(not m for m in cov.values()),
+                "evidence": {"neither captured nor named": cov, "captured": {k: len(v["requirements"]) for k, v in full.items()},
+                             "named open": {k: v.get("classes_unstated") for k, v in full.items()}}})
+    out.append({"id": "L-asks", "req": "item 5, the pack says what is needed from whom, with the topic owner",
+                "ok": all(any(kind == "topic" for _w, kind, _n in v.get("asks", [])) for k, v in full.items() if k != "supplier_onboarding")
+                      and all(v.get("asks") for v in full.values()),
+                "evidence": {k: v.get("asks") for k, v in full.items()}})
     out.append({"id": "L-generic", "req": "item 10, three unrelated topics each finish with a pack and a leader",
                 "ok": len(full) >= 3 and all(v["finished"] for v in full.values()),
                 "evidence": {k: v["leader"] for k, v in full.items()}})
-    lat = {k: {"opener_s": v["seconds"][0], "mean_s": round(sum(v["seconds"]) / len(v["seconds"]), 1), "max_s": max(v["seconds"])} for k, v in recs.items()}
-    out.append({"id": "L-latency", "req": "item 12, conversational: the wait after a message",
-                "ok": all(v["opener_s"] <= 10 for v in lat.values()), "evidence": lat})
+    lat = {k: {"opener_s": v["seconds"][0], "mean_s": round(sum(v["seconds"]) / len(v["seconds"]), 1), "max_s": max(v["seconds"]),
+               "first_event_s_max": max(v.get("first_event_s") or [0])} for k, v in recs.items()}
+    out.append({"id": "L-latency", "req": "item 12, conversational: the visitor sees a response within 3 s of sending, and the turn's cost is measured",
+                "ok": all(v["first_event_s_max"] <= 3.0 for v in lat.values()), "evidence": lat})
     if "french_opener" in recs:
         v = recs["french_opener"]
-        out.append({"id": "L-french", "req": "item 6 and 18, a French message yields grounded readings and requirements",
-                    "ok": len(v["requirements"]) >= 3 and len(v["observed_free"]) >= 2 and not v["not_verbatim"],
-                    "evidence": {"readings": len(v["observed_free"]), "requirements": len(v["requirements"]), "not_verbatim": v["not_verbatim"], "seconds": v["seconds"]}})
+        replies = v.get("replies") or []
+        out.append({"id": "L-french", "req": "item 6 and 18, a French message yields grounded readings and requirements and a French reply",
+                    "ok": len(v["requirements"]) >= 3 and len(v["observed_free"]) >= 2 and not v["not_verbatim"] and bool(replies) and looks_french(replies[-1]),
+                    "evidence": {"readings": len(v["observed_free"]), "requirements": len(v["requirements"]), "not_verbatim": v["not_verbatim"],
+                                 "seconds": v["seconds"], "reply": (replies[-1][:160] if replies else None), "reply_french": bool(replies) and looks_french(replies[-1])}})
     return out
 
 

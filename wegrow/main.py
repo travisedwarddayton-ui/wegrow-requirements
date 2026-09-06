@@ -39,6 +39,19 @@ async def _validate_catalogue() -> None:
     transcriber.start_loading()
 
 
+THEMES = {"microsoft": "theme.css", "wegrow": "theme-wegrow.css"}
+
+
+def theme_file() -> Path:
+    """[NFR-11] [FR-19] one owner file per look; WG_THEME picks which is served."""
+    return STATIC / THEMES.get(settings.theme, "theme.css")
+
+
 @app.get("/", include_in_schema=False)
 async def index():
     return FileResponse(str(STATIC / "index.html"), headers={"Cache-Control": "no-cache"})
+
+
+@app.get("/theme.css", include_in_schema=False)
+async def theme_css():
+    return FileResponse(str(theme_file()), media_type="text/css", headers={"Cache-Control": "no-cache"})

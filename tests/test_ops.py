@@ -73,3 +73,31 @@ def test_one_local_endpoint_no_other_client():
         assert "anthropic" not in p.read_text().lower(), p.name
         assert "api.openai.com" not in p.read_text(), p.name
     assert settings.llm_base_url.startswith("http://127.0.0.1:8000") or settings.llm_base_url.startswith("http://localhost:8000")
+
+
+def test_watchdog_and_preflight(tmp_path, monkeypatch):
+    """[NFR-17] state change detection is pure; a change mails once and spools when the relay is down; the timer and preflight exist."""
+    from ops import watchdog as w
+    now = [{"id": "unit_active", "ok": True, "detail": "active"}, {"id": "model_ready", "ok": False, "detail": "model_ready=False"}]
+    state, changed = w.evaluate(now, {})
+    assert state == {"unit_active": True, "model_ready": False} and changed == ["model_ready: FAILED (model_ready=False)"]
+    state, changed = w.evaluate(now, {"unit_active": True, "model_ready": False})
+    assert changed == []                       # same state, no mail
+    now[1] = {"id": "model_ready", "ok": True, "detail": "model_ready=True"}
+    state, changed = w.evaluate(now, {"unit_active": True, "model_ready": False})
+    assert changed == ["model_ready: RECOVERED (model_ready=True)"]
+    subject, body = w.compose(changed, now)
+    assert subject.startswith("[wegrow] OK") and "never restarts the model" in body
+    # a tick with a dead relay spools the mail; the next tick with a live relay drains it
+    monkeypatch.setattr(w, "STATE_DIR", tmp_path); monkeypatch.setattr(w, "STATE", tmp_path / "watch.json"); monkeypatch.setattr(w, "SPOOL", tmp_path / "spool")
+    monkeypatch.setattr(w, "checks", lambda: [{"id": "model_ready", "ok": False, "detail": "down"}])
+    sent = []
+    r = w.tick(sender=lambda s, b: (False, "relay down"))
+    assert r["changed"] and r["mail"] == "relay down" and len(list((tmp_path / "spool").glob("*.json"))) == 1
+    r = w.tick(sender=lambda s, b: (sent.append(s) or True, "sent"))
+    assert r["changed"] == [] and sent and not list((tmp_path / "spool").glob("*.json"))
+    unit = (ROOT / "systemd" / "wegrow-watch.timer").read_text()
+    assert "OnUnitActiveSec=2min" in unit and (ROOT / "ops" / "preflight.sh").exists()
+    assert "--preflight" in (ROOT / "ops" / "preflight.sh").read_text()
+    src = (ROOT / "ops" / "watchdog.py").read_text()
+    assert "restart" not in src.replace("never restarts", "").replace("restarts the model", "").lower() or "systemctl start" not in src.split("def checks")[0]

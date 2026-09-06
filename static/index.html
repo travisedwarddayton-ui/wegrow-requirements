@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Requirements conversation</title>
 <meta name="description" content="Describe the work you want automated or helped by AI. At most fourteen questions, every requirement saved as you state it, and a requirements pack at the end.">
-<link rel="stylesheet" href="/static/theme.css">
+<link rel="stylesheet" href="/theme.css">
 <style>
 .hero{padding:34px 0 18px;border-bottom:1px solid var(--line)}
 .hero h1{font-size:34px;line-height:1.1;display:inline-block}
@@ -26,7 +26,10 @@
 .options{display:flex;flex-wrap:wrap;gap:8px;margin-top:4px}
 .opt{background:var(--surface);border:1px solid var(--line-strong);padding:7px 12px;font:inherit;font-size:14px;color:var(--ink);cursor:pointer}
 .opt:hover{background:var(--tint);border-color:var(--blue-link);color:var(--blue-link)}
-.compose{display:flex;gap:10px;margin-top:16px;align-items:flex-end}
+.compose{display:flex;gap:10px;margin-top:16px;align-items:flex-end;flex-wrap:wrap}
+.compose textarea{min-width:200px}
+.saved-line{display:none;font-size:14px;color:var(--muted);margin-top:8px}
+.saved-line a{color:var(--blue-link)}
 .compose .btn.rec{background:var(--warn);border-color:var(--warn);color:#fff}
 .compose .btn.rec:before{content:"";display:inline-block;width:8px;height:8px;background:#fff;margin-right:8px;vertical-align:1px;animation:wg-pulse 1s infinite}
 @keyframes wg-pulse{50%{opacity:.25}}
@@ -56,13 +59,20 @@
 .pack{border-top-color:var(--good)}
 .pack .btn{margin-right:8px;margin-top:8px}
 .hidden{display:none}
+@media screen and (max-width:600px){
+  .compose textarea{flex-basis:100%}
+  .compose .btn{flex:1}
+  .opt{max-width:100%;white-space:normal;text-align:left}
+  .msg{max-width:100%}
+  .saved-line{display:block}
+}
 </style>
 </head>
 <body>
 <div class="rule4" data-req="NFR-11"><i></i><i></i><i></i><i></i></div>
 <div class="topbar" data-req="NFR-11 FR-17"><div class="wrap">
   <a class="brand" href="/" data-req="FR-17">Requirements <span>conversation</span></a>
-  <nav><a href="#how" data-req="FR-17">How it works</a><a href="/health" data-req="FR-15">Status</a></nav>
+  <nav><a href="#how" data-req="FR-17">How it works</a></nav>
 </div></div>
 
 <div class="wrap">
@@ -88,7 +98,7 @@
   </div>
 
   <div id="conv" class="hidden" data-req="FR-01">
-    <div class="banner" id="banner" data-req="FR-13"></div>
+    <div class="banner" id="banner" data-req="FR-13 FR-25"></div>
     <div class="thread" id="thread" data-req="FR-01"></div>
     <div class="options" id="options" data-req="FR-12"></div>
     <div class="compose" id="compose" data-req="FR-01">
@@ -96,13 +106,14 @@
       <button class="btn ghost hidden" id="speak" type="button" title="Speak your answer; the words are written down on this server and put in the box for you to check" data-req="FR-18 NFR-16">Speak</button>
       <button class="btn" id="send" data-req="FR-01">Send</button>
     </div>
-    <div class="progress" data-req="FR-05"><span id="asked">Question 0 of 14</span><div class="track"><div class="fill" id="fill"></div></div><span id="stored" data-req="FR-11"></span></div>
-    <div class="status" id="status" data-req="FR-13"></div>
+    <div class="progress" data-req="FR-05"><span id="asked">Question 0 of 14</span><div class="track"><div class="fill" id="fill"></div></div><span id="stored" data-req="FR-11 FR-23"></span></div>
+    <div class="status" id="status" data-req="FR-13 FR-23"></div>
+    <div class="saved-line" data-req="FR-02"><span id="saved-count">0</span> requirements saved so far. <a href="#reqs-tile" data-req="FR-02">See them with their words</a>.</div>
   </div>
 </main>
 
 <aside class="side">
-  <div class="tile" data-req="FR-02 FR-03">
+  <div class="tile" id="reqs-tile" data-req="FR-02 FR-03">
     <h3>Requirements captured <span class="muted" id="req-count">0</span></h3>
     <div class="reqs" id="reqs"><p class="muted small" id="reqs-empty">Nothing yet. Each requirement appears here with the words it rests on.</p></div>
   </div>
@@ -151,7 +162,7 @@
     var n=el("span","n","R"+r.seq); d.appendChild(n);
     var c=el("span","chip",r.category); d.appendChild(c); d.appendChild(document.createTextNode(" "+r.statement));
     var q=el("div","q",r.quote); d.appendChild(q); g.appendChild(d);
-    $("req-count").textContent=String(Number($("req-count").textContent)+1);
+    $("req-count").textContent=String(Number($("req-count").textContent)+1); $("saved-count").textContent=$("req-count").textContent;
   }
 
   function board(h){
@@ -178,14 +189,19 @@
     $("compose").classList.add("hidden"); $("options").innerHTML="";
   }
 
+  var STAGE = {reading:"Reading what you wrote", checking:"Checking each reading against your words", writing:"Writing the next question"};
+  function modelDown(on){
+    if(on){$("banner").textContent="The reader behind this conversation is not available right now. Your answers are recorded, but nothing is being read from them and no requirement will be captured until it is back. Try again in a few minutes."; $("banner").classList.add("on");}
+  }
   function handle(e){
     if(e.type==="requirement") addRequirement(e);
     else if(e.type==="hypotheses") board(e);
     else if(e.type==="question"){progress(e.asked+1); options(e);}
+    else if(e.type==="progress"){status((STAGE[e.stage]||e.stage)+(e.detail?": "+e.detail:"")+" ("+e.elapsed_s+" s)");}
     else if(e.type==="reply"){say("assistant", e.text, !!e.final); if(e.final) packReady();}
-    else if(e.type==="warning"){$("banner").textContent="This turn could not be saved to the record. The conversation continues; the pack will hold what was saved."; $("banner").classList.add("on");}
+    else if(e.type==="warning"){ if(e.message==="model_down"){modelDown(true);} else {$("banner").textContent="This turn could not be saved to the record. The conversation continues; the pack will hold what was saved."; $("banner").classList.add("on");} }
     else if(e.type==="error"){status("Something went wrong ("+e.message+"). You can send the same message again.");}
-    else if(e.type==="done"){$("stored").textContent=e.stored?"saved":""; if(e.finished) progress(S.budget);}
+    else if(e.type==="done"){$("stored").textContent=(e.stored?"saved":"")+(e.seconds?" · "+e.seconds+" s":""); if(e.finished) progress(S.budget);}
   }
 
   function stream(resp, onEvent){
@@ -218,6 +234,7 @@
       .then(function(r){ if(!r.ok){return r.json().then(function(j){throw new Error(j.detail||r.status);});} return r.json();})
       .then(function(j){S.id=j.session_id; S.seq=0; S.budget=j.budget; S.needed=j.needed; $("f-budget").textContent=j.budget;
         if(j.voice&&j.voice.ready&&canRecord()){S.voiceMax=j.voice.max_seconds||S.voiceMax; $("speak").classList.remove("hidden");}
+        if(j.model_ready===false) modelDown(true);
         $("start").classList.add("hidden"); $("conv").classList.remove("hidden"); say("assistant", j.opener); options(j.question); progress(1); $("text").focus();})
       .catch(function(err){$("begin").disabled=false; $("start-status").textContent="Could not start: "+(err.message||err);});
   };

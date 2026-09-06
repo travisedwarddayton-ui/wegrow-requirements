@@ -10,7 +10,29 @@
     "scope_out": "Supplier performance scoring is out of scope for the first version.",
     "current_cost": "Today it costs us roughly 80 hours of the assistant's time a month."
   },
-  "best_option": {"trigger": 1, "input_form": 1, "output_form": 0, "who_acts": 3, "human_decision": 1, "systems_touched": 1,
-                  "entity_conflict": 1, "time_direction": 0, "speed_needed": 2, "volume": 1, "exceptions": 1,
-                  "knowledge_source": 2, "other_end": 2, "failure_today": 0, "done_today": 0, "detection_today": 2, "history_held": 1}
+  "best_option": {
+    "trigger": 1,
+    "input_form": 1,
+    "output_form": 0,
+    "who_acts": 3,
+    "human_decision": 1,
+    "systems_touched": 1,
+    "entity_conflict": 1,
+    "time_direction": 0,
+    "speed_needed": 2,
+    "volume": 1,
+    "exceptions": 1,
+    "knowledge_source": 2,
+    "other_end": 2,
+    "failure_today": 0,
+    "done_today": 0,
+    "detection_today": 2,
+    "history_held": 1
+  },
+  "opener_states": [
+    "input_form",
+    "output_form",
+    "volume",
+    "done_today"
+  ]
 }

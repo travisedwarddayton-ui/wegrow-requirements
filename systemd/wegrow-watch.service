@@ -1,0 +1,9 @@
+# [NFR-17] one watchdog tick: check, mail on a change of state, never restart the model.
+[Unit]
+Description=WeGrow requirements conversation watchdog (mails on state change)
+
+[Service]
+Type=oneshot
+WorkingDirectory=/mnt/projects/dev/wegrow-requirements
+EnvironmentFile=-/home/deathstar/.config/wegrow-requirements/env
+ExecStart=/mnt/projects/dev/wegrow-requirements/.venv/bin/python -m ops.watchdog

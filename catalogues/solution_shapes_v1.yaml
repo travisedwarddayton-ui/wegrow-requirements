@@ -28,8 +28,12 @@
 #   - Capture slots (kind: valuation) never move the posterior. They are the
 #     requirement slots every pack needs, asked once the shape has settled.
 #
-# CALIBRATION STATUS: UNVALIDATED. Backtest against the recorded Bartholdi
-# conversations (Beta, PFG, Billecart, InVivo) before the priors are trusted.
+# CALIBRATION STATUS: MEASURED, NOT TUNED. ops/backtest.py runs the priors on
+# six real engagements with recorded requirements (tests/backtest/cases.yaml):
+# 6 September 2026, top-1 4 of 6, top-2 6 of 6, mean rank 1.33, mean Brier
+# 0.365 (docs/BACKTEST_2026-09-06.md). The ratios were NOT adjusted to fit
+# those six: that would be overfitting. Re-run after every ratio change; a
+# real case leaving the top two fails tests/test_backtest.py.
 #
 # NO DOMAIN VOCABULARY. Nothing here names sales, pricing, master data or any
 # other topic. A topic pack that goes "two levels deeper" (Arno, 4 Sept) is a
@@ -76,7 +80,7 @@ hypotheses:
     first_move: >
       Write the routine case as steps with its inputs and outputs, and list the
       exceptions with who decides them today.
-    needs: [trigger, input_form, output_form, who_acts, human_decision, systems_touched, exceptions, speed_needed, volume, objective, owner, success_measure, constraints]
+    needs: [trigger, input_form, output_form, who_acts, human_decision, systems_touched, exceptions, speed_needed, volume, objective, owner, success_measure, constraints, functional_steps, data_sources, use_case]
 
   - id: document_extraction
     name: Documents that must become records
@@ -94,7 +98,7 @@ hypotheses:
     first_move: >
       Collect fifty real documents with the records they produced, and mark
       which fields are hard.
-    needs: [trigger, input_form, output_form, who_acts, exceptions, volume, speed_needed, objective, owner, success_measure, constraints]
+    needs: [trigger, input_form, output_form, who_acts, exceptions, volume, speed_needed, objective, owner, success_measure, constraints, functional_steps, data_sources, use_case]
 
   - id: data_unification
     name: The same thing in several systems
@@ -111,7 +115,7 @@ hypotheses:
       automations that fail because they trusted the wrong one.
     first_move: >
       Name the three entities that disagree most, and who owns each one.
-    needs: [entity_conflict, systems_touched, input_form, output_form, who_acts, done_today, objective, owner, success_measure, constraints]
+    needs: [entity_conflict, systems_touched, input_form, output_form, who_acts, done_today, objective, owner, success_measure, constraints, functional_steps, data_sources, use_case]
 
   # ----- cognitive insight (type 2)
   - id: decision_support
@@ -130,7 +134,7 @@ hypotheses:
     first_move: >
       Write down the decision, who makes it, how often, and the three numbers it
       rests on.
-    needs: [trigger, output_form, who_acts, time_direction, speed_needed, knowledge_source, failure_today, objective, owner, success_measure, constraints]
+    needs: [trigger, output_form, who_acts, time_direction, speed_needed, knowledge_source, failure_today, objective, owner, success_measure, constraints, functional_steps, data_sources, use_case]
 
   - id: prediction
     name: A number that is not known yet
@@ -148,7 +152,7 @@ hypotheses:
     first_move: >
       Find how many years of past outcomes exist and how the estimate is made
       today.
-    needs: [time_direction, history_held, output_form, who_acts, speed_needed, volume, knowledge_source, objective, owner, success_measure, constraints]
+    needs: [time_direction, history_held, output_form, who_acts, speed_needed, volume, knowledge_source, objective, owner, success_measure, constraints, functional_steps, data_sources, use_case]
 
   - id: monitoring
     name: Something that must be noticed in time
@@ -166,7 +170,7 @@ hypotheses:
     first_move: >
       List the last ten things that should have been noticed sooner, and how
       each was found.
-    needs: [trigger, detection_today, input_form, speed_needed, failure_today, who_acts, volume, objective, owner, success_measure, constraints]
+    needs: [trigger, detection_today, input_form, speed_needed, failure_today, who_acts, volume, objective, owner, success_measure, constraints, functional_steps, data_sources, use_case]
 
   # ----- cognitive engagement (type 3)
   - id: knowledge_assistant
@@ -185,7 +189,7 @@ hypotheses:
     first_move: >
       Collect the twenty questions asked most often and where each answer
       currently lives.
-    needs: [trigger, knowledge_source, other_end, exceptions, speed_needed, output_form, objective, owner, success_measure, constraints]
+    needs: [trigger, knowledge_source, other_end, exceptions, speed_needed, output_form, objective, owner, success_measure, constraints, functional_steps, data_sources, use_case]
 
   - id: self_service
     name: A customer or partner completing something themselves
@@ -204,12 +208,15 @@ hypotheses:
     first_move: >
       Take the ten most common requests from the other end and write the rule
       that decides each one.
-    needs: [trigger, other_end, output_form, speed_needed, human_decision, failure_today, volume, objective, owner, success_measure, constraints]
+    needs: [trigger, other_end, output_form, speed_needed, human_decision, failure_today, volume, objective, owner, success_measure, constraints, functional_steps, data_sources, use_case]
 
 # ---------------------------------------------------------------- evidence
 evidence:
   # ---------------------------------------------------------- diagnostic
   - id: trigger
+    answered_by: the person who does the work today
+    note: >
+      In people's words: a recurring time (every month, each morning), something that arrives, someone asking, a decision, a customer acting, an incident.
     prompt: >
       What starts this work today: what has to happen before someone picks it up?
     states:
@@ -236,6 +243,9 @@ evidence:
         unknown: true
 
   - id: input_form
+    answered_by: the person who does the work today
+    note: >
+      In people's words: records or a system they pull from, documents or emails or spreadsheets they receive, a call or a request, a feed.
     prompt: >
       When it starts, what does the input look like?
     states:
@@ -256,6 +266,9 @@ evidence:
         unknown: true
 
   - id: output_form
+    answered_by: the process owner
+    note: >
+      In people's words: what is loaded, created, sent, decided, listed or answered at the end.
     prompt: >
       What has to exist at the end that does not exist at the start?
     states:
@@ -285,6 +298,7 @@ evidence:
         unknown: true
 
   - id: who_acts
+    answered_by: the process owner
     prompt: >
       Who acts on the result?
     states:
@@ -308,6 +322,7 @@ evidence:
         unknown: true
 
   - id: human_decision
+    answered_by: the process owner
     prompt: >
       After the result exists, does a person still decide before anything happens?
     states:
@@ -325,6 +340,9 @@ evidence:
         unknown: true
 
   - id: systems_touched
+    answered_by: the system owner
+    note: >
+      In people's words: the systems and files a case passes through (an ERP, a CRM, a spreadsheet, email).
     prompt: >
       How many different systems does one case pass through today?
     states:
@@ -342,6 +360,7 @@ evidence:
         unknown: true
 
   - id: entity_conflict
+    answered_by: the system owner
     prompt: >
       Do two of your systems ever disagree about the same customer, product or supplier?
     states:
@@ -359,6 +378,7 @@ evidence:
         unknown: true
 
   - id: time_direction
+    answered_by: the process owner
     prompt: >
       Is the result about what already happened, what is happening now, or what will happen?
     states:
@@ -376,6 +396,9 @@ evidence:
         unknown: true
 
   - id: speed_needed
+    answered_by: the process owner
+    note: >
+      In people's words: while someone waits, within the hour, the same day, weekly or monthly.
     prompt: >
       Once it starts, how soon must the result exist?
     states:
@@ -396,6 +419,9 @@ evidence:
         unknown: true
 
   - id: volume
+    answered_by: the process owner
+    note: >
+      In people's words: any count per day, week or month of cases, products, customers or requests.
     prompt: >
       How many cases a month, roughly?
     states:
@@ -416,6 +442,7 @@ evidence:
         unknown: true
 
   - id: exceptions
+    answered_by: the person who does the work today
     prompt: >
       How often does a case break the usual routine?
     states:
@@ -433,6 +460,7 @@ evidence:
         unknown: true
 
   - id: knowledge_source
+    answered_by: the person who does the work today
     prompt: >
       Where does the knowledge to do it right live today?
     states:
@@ -453,6 +481,7 @@ evidence:
         unknown: true
 
   - id: other_end
+    answered_by: the process owner
     prompt: >
       Who is on the other end: your own people, or customers and partners?
     states:
@@ -470,6 +499,9 @@ evidence:
         unknown: true
 
   - id: failure_today
+    answered_by: the process owner
+    note: >
+      In people's words: delays, doing it again, a lost customer, a wrong price or decision, an incident.
     prompt: >
       When it goes wrong today, what does it cost you?
     states:
@@ -493,6 +525,9 @@ evidence:
         unknown: true
 
   - id: done_today
+    answered_by: the person who does the work today
+    note: >
+      In people's words: by hand, in Excel, by email, by feel, with a tool they work around, not done.
     prompt: >
       How is it done today?
     states:
@@ -513,6 +548,7 @@ evidence:
         unknown: true
 
   - id: detection_today
+    answered_by: the person who does the work today
     prompt: >
       How do you find out today that something needs attention?
     states:
@@ -533,6 +569,7 @@ evidence:
         unknown: true
 
   - id: history_held
+    answered_by: the system owner
     prompt: >
       Do you hold a record of past cases and how they turned out?
     states:
@@ -554,6 +591,7 @@ evidence:
   # budget. A "given" answer becomes a requirement of the named category with
   # the visitor's words as its statement.
   - id: objective
+    answered_by: the sponsor
     kind: valuation
     valuation_slot: objective
     requirement_group: driver
@@ -568,6 +606,7 @@ evidence:
         unknown: true
 
   - id: owner
+    answered_by: the sponsor
     kind: valuation
     valuation_slot: owner
     requirement_group: stakeholder
@@ -582,6 +621,7 @@ evidence:
         unknown: true
 
   - id: success_measure
+    answered_by: the sponsor
     kind: valuation
     valuation_slot: success_measure
     requirement_group: driver
@@ -595,7 +635,53 @@ evidence:
         label: I am not sure yet
         unknown: true
 
+  - id: functional_steps
+    answered_by: the process owner
+    kind: valuation
+    valuation_slot: functional_steps
+    requirement_group: functional
+    requirement_category: functional
+    prompt: >
+      When it works, what must it do, step by step, from the moment it starts to the moment it is done?
+    states:
+      - id: given
+        label: Here is what it must do
+      - id: unknown
+        label: I am not sure yet
+        unknown: true
+
+  - id: data_sources
+    answered_by: the system owner
+    kind: valuation
+    valuation_slot: data_sources
+    requirement_group: data
+    requirement_category: source
+    prompt: >
+      Which records, documents or systems must it read from, and where do they live today?
+    states:
+      - id: given
+        label: Here is where the data lives
+      - id: unknown
+        label: I am not sure yet
+        unknown: true
+
+  - id: use_case
+    answered_by: the person who does the work today
+    kind: valuation
+    valuation_slot: use_case
+    requirement_group: use_case
+    requirement_category: use_case
+    prompt: >
+      Describe one real occasion when this would be used: who starts it, and what do they get back?
+    states:
+      - id: given
+        label: Here is one occasion
+      - id: unknown
+        label: I am not sure yet
+        unknown: true
+
   - id: constraints
+    answered_by: the system owner
     kind: valuation
     valuation_slot: constraints
     requirement_group: non_functional
@@ -610,6 +696,7 @@ evidence:
         unknown: true
 
   - id: scope_out
+    answered_by: the sponsor
     kind: valuation
     valuation_slot: scope_out
     requirement_group: scope
@@ -624,6 +711,7 @@ evidence:
         unknown: true
 
   - id: current_cost
+    answered_by: finance
     kind: valuation
     valuation_slot: current_cost
     requirement_group: driver

@@ -48,6 +48,9 @@ class TurnState(TypedDict, total=False):
     question_asked: str
     prev_posterior: Dict[str, float]
     misses: Dict[str, int]                  # pending items put and not answered, per item
+    language: str                           # the visitor's language, read once from the first message [FR-24]
+    domain_topics: List[str]                # pack topics matched from the visitor's words [FR-22]
+    t0: float                               # when this turn began, for the progress events [FR-23]
 
     candidates: List[str]
     claims: Annotated[List[Claim], operator.add]

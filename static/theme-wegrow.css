@@ -1,0 +1,69 @@
+/* WeGrow theme. [NFR-11] [FR-19]
+   Every value is taken from wegrow-tokens.css, sent by Arnaud Sliwa on
+   21 August 2026 ("Design system for the app", Bartholdi.mail_attachments,
+   sha256 72d252d2c24e8a269e992117c1485b578dca980e6b597cf2de7053560181ca8b;
+   copy in docs/wegrow-tokens.css). Nothing here is invented. Where the file
+   flags a defect or a contrast failure, the value it names as the fix is
+   used: primary-dark #068dbe for hover and for marks on white; the error
+   palette for the warning banner because --warning fails AA as small text;
+   labels on the primary fill are near black, not white.
+   Same variable names as theme.css so the page needs no change. */
+:root{
+  --blue:#00b0f0;            /* --primary, fill behind dark text */
+  --blue-hover:#068dbe;      /* --primary-dark, the value the file says it should hold */
+  --blue-press:#068dbe;
+  --blue-link:#0070e0;       /* --external-link, 4.78:1 AA */
+  --ink:#000000;             /* --text-strong */
+  --text:#3f3f46;            /* --text-body */
+  --muted:#71717a;           /* --text-muted */
+  --navy:#0a113a;            /* --night-night, navbar and dark surfaces */
+  --chip-bg:#dff5fd; --chip-line:#0a113a;   /* --blue-light-blue, --night-night */
+  --surface:#ffffff; --panel:#f9f9f9; --gray:#f0f0f0; --tint:#f8fafc;   /* --side-panel-background, --neutral-gray-light, --blue-ultra-light-blue */
+  --line:#d1d1d1; --line-strong:#71717a;    /* --neutral-gray-medium, --neutral-gray */
+  --good:#0b7f58;            /* --success */
+  --warn:#991b1b; --warn-bg:#fef2f2;        /* --red-dark, --red-ultra-light-red */
+  --sq-red:#0a113a; --sq-green:#0a113a; --sq-blue:#0a113a; --sq-yellow:#0a113a;
+  --btn-ink:#18181b;         /* --primary-contrast: label ON primary is near black */
+  --radius-btn:100px;        /* --radius-pill: buttons, chips, tags */
+  --radius-card:4px;         /* --radius-card: cards, inputs */
+  --radius-panel:8px;        /* --radius-panel */
+  --radius-input:4px;
+  --shadow-panel:0 6px 15px rgba(0,0,0,.10), 0 0 10px rgba(0,0,0,.05);
+  --display:'Twemoji Country Flags','Noto Sans',sans-serif;
+  --sans:'Twemoji Country Flags','Noto Sans',sans-serif;
+}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--surface);color:var(--text);font-family:var(--sans);font-size:16px;line-height:22px;font-weight:400;letter-spacing:normal}
+h1,h2,h3,h4{font-family:var(--display);color:var(--ink);letter-spacing:normal;margin:0;font-weight:600}
+a{color:var(--blue-link)}
+.wrap{max-width:1240px;margin:0 auto;padding:0 24px}
+.rule4{display:none}
+.topbar{background:var(--navy);position:sticky;top:0;z-index:1031;border-bottom:0}
+.topbar .wrap{display:flex;align-items:center;gap:16px;height:72px}
+.brand{font-family:var(--display);font-weight:600;color:#fff;text-decoration:none;font-size:16px}
+.brand span{color:var(--blue)}
+.topbar nav{margin-left:auto;font-size:14px;display:flex;gap:18px}
+.topbar nav a{color:#fff;text-decoration:none}
+.topbar nav a:hover{color:var(--blue)}
+.eyebrow{font-size:12px;font-weight:600;letter-spacing:normal;text-transform:none;color:var(--blue-hover)}
+.bar{display:block;width:36px;height:3px;background:var(--blue);margin-bottom:10px}
+.btn{display:inline-block;background:var(--blue);color:var(--btn-ink);font-weight:600;padding:10px 20px;border:1px solid var(--blue);border-radius:var(--radius-btn);text-decoration:none;font-family:var(--sans);font-size:15px;cursor:pointer;letter-spacing:normal;transition:background .15s ease-out}
+.btn:hover{background:var(--blue-hover);border-color:var(--blue-hover);color:#fff}
+.btn:active{background:var(--blue-press);border-color:var(--blue-press);color:#fff}
+.btn[disabled]{background:var(--gray);border-color:var(--gray);color:var(--muted);cursor:default}
+.btn.ghost{background:var(--surface);color:var(--text);border-color:var(--line)}
+.btn.ghost:hover{background:var(--tint);color:var(--text);border-color:var(--line-strong)}
+.chip{display:inline-block;border-radius:var(--radius-btn);font-size:12px;font-weight:600;padding:2px 10px;background:var(--chip-bg);color:var(--chip-line);border:1px solid var(--chip-bg);letter-spacing:normal}
+.tile{background:var(--panel);padding:16px 18px;border-top:0;border-radius:var(--radius-panel);box-shadow:var(--shadow-panel)}
+.tile h3{font-size:18px;font-weight:500;line-height:26px;margin-bottom:8px}
+.muted{color:var(--muted)}
+.small{font-size:14px;line-height:20px}
+.quote{color:var(--muted);font-size:14px;border-left:3px solid var(--line);padding-left:10px;margin-top:4px}
+table{border-collapse:collapse;width:100%;min-width:0}
+th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);vertical-align:top;font-size:14px}
+th{font-size:12px;text-transform:none;letter-spacing:normal;color:var(--muted);font-weight:600}
+.scroll{overflow-x:auto}
+input,textarea{border-radius:var(--radius-input)}
+footer{border-top:1px solid var(--line);margin-top:40px;padding:22px 0;font-size:14px;color:var(--muted)}
+@media print{.topbar,.noprint{display:none}body{font-size:12px}}

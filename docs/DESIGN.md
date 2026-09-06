@@ -252,11 +252,13 @@ the readiness repository was bitten by this).
 
 ```
 GET  /                          the page
-GET  /health                    {ok, model, model_ready, catalogue, hypotheses, items, slots,
-                                 lakehouse: {ok, tables}, sessions_open}
+GET  /theme.css                 the selected theme (WG_THEME: microsoft | wegrow)            [FR-19]
+GET  /health                    on the box or the tailnet: {ok, model, model_ready, catalogue, hypotheses,
+                                 items, slots, lakehouse: {ok, tables}, voice, sessions_open};
+                                 through the tunnel (cf-connecting-ip present): {ok, model_ready, voice_ready}
 GET  /catalogue                 hypotheses (id, name, group, summary), taxonomy, budget. No likelihoods.
 POST /session  {topic?}         -> {session_id, opener, question{evidence_id,text,options}, needed, budget,
-                                    voice{ready, max_seconds}}
+                                    voice{ready, max_seconds}, model_ready, topics[]}
 POST /turn     {session_id, message, turn_seq}   -> text/event-stream
 POST /transcribe?session_id=    body: the recorded clip (audio/webm, audio/mp4, audio/ogg)
                                 -> {text, language, language_probability, seconds, took_s}
@@ -274,18 +276,39 @@ Events, one JSON object per `data:` line, in emission order:
 {"type":"hypotheses","ready","ranked":[{id,name,group,probability,delta}],"leader",
  "against_leader":[{evidence_id,prompt,label,ratio}],"would_change":[{evidence_id,prompt,gain}],
  "readings","needed"}
+{"type":"progress","stage": reading|checking|writing,"detail","elapsed_s"}                   [FR-23]
 {"type":"question","evidence_id","kind","text","options":[{id,label}],"expected_gain","asked","budget"}
 {"type":"reply","text","final"?}
 {"type":"pack", ...pack}
-{"type":"warning","message"}
+{"type":"warning","message": not_stored | model_down}                                        [FR-25]
 {"type":"error","message"}
-{"type":"done","session_id","asked","budget","finished"}
+{"type":"done","session_id","asked","budget","finished","stored","language","topics","seconds"}
 ```
 
 Turn `n` must be `session.turn_seq + 1`; `n == session.turn_seq` replays
 `last_events`; anything else is 409. A finished session answers 409 to a new
 turn. Limits: sessions and turns per client per window, generation semaphore,
 input cap, session TTL two hours in cache, forever in the lake.
+
+## Domain packs and topics [FR-22]
+
+`WG_DOMAIN_PACKS` names one or more YAML files merged at load. A pack carries
+`topics`, each with `owner`, `keywords` and `evidence` (deeper capture slots,
+`kind: valuation`). A conversation is matched to topics from its few words at
+open and from the opener message at turn one (`match_topics`, whole word
+keywords, no model). `catalogue(topics)` and `extension(topics)` return the
+merged view for that conversation: the base plus the matched topics' slots,
+added to every shape's needs. The pack lists unfilled topic slots and, in
+`asks`, the topic's owner with what the conversation still lacks.
+
+## The pack's open questions and asks [FR-20] [FR-21]
+
+`open_questions` in order: classes with no requirement stated (with the base
+slot that fills each, `class_unstated`), matched topics' unfilled slots
+(`topic_slot`), the leader's unfilled needs (`unfilled_need`), what the visitor
+said they do not know (`stated`). Every entry carries `answered_by`, the role
+from the catalogue's `answered_by`. `asks` groups them by role, the sponsor
+first, then adds one entry per matched topic with its owner.
 
 ## Failure modes
 

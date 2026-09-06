@@ -14,6 +14,7 @@ Two things about this server, both load bearing (see local-llm-server notes):
 from __future__ import annotations
 
 import logging
+import time
 from typing import Dict, List, Optional
 
 import httpx
@@ -41,8 +42,21 @@ def client() -> AsyncOpenAI:
     return _client
 
 
+_health_cache = {"at": 0.0, "ok": False}
+HEALTH_TTL_S = 5.0
+
+
 async def healthy() -> bool:
-    """[FR-15]"""
+    """[FR-15] cached for a few seconds: /session and every turn ask. [FR-25]"""
+    now = time.time()
+    if now - _health_cache["at"] < HEALTH_TTL_S:
+        return _health_cache["ok"]
+    ok = await _probe()
+    _health_cache.update(at=now, ok=ok)
+    return ok
+
+
+async def _probe() -> bool:
     url = settings.llm_base_url.rstrip("/") + "/models"
     try:
         async with httpx.AsyncClient(timeout=5) as h:

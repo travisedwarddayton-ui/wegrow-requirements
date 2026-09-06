@@ -205,3 +205,20 @@ def test_live_model_on_the_cpu_writes_down_a_synthetic_clip(tmp_path):
     low = out["text"].lower()
     assert "suppliers" in low and "sap" in low and "bank details" in low
     assert out["took_s"] < 5.0
+
+
+@pytest.mark.skipif(os.getenv("WG_LIVE_VOICE") != "1", reason="set WG_LIVE_VOICE=1 to load the real model")
+def test_live_model_writes_down_french():
+    """[NFR-16] [FR-18] [FR-24] French dictation: a neural French voice (Kokoro ff_siwis, 17 s, the supplier
+    onboarding opener) comes back in French with its nouns; language detected, not pinned. The clip is
+    tests/fixtures/fr_supplier_onboarding.webm. Proper nouns and jargon (Kbis) are the visitor's to correct."""
+    t = Transcriber(enabled=True)
+    t.load()
+    assert t.ready, t.status()
+    out = t.transcribe((ROOT / "tests" / "fixtures" / "fr_supplier_onboarding.webm").read_bytes())
+    print(f"\nlive french: clip {out['seconds']}s took {out['took_s']}s lang {out['language']}({out['language_probability']}) :: {out['text']}")
+    low = out["text"].lower()
+    assert out["language"] == "fr" and out["language_probability"] > 0.9
+    for words in ("nouveau fournisseur", "coordonnées bancaires", "certificat qualité", "deux jours", "quarantaine par mois", "fiche fournisseur"):
+        assert words in low, words
+    assert out["took_s"] < 5.0
