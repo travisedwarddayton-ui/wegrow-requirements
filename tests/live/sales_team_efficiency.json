@@ -1,0 +1,14 @@
+{
+  "topic": "which accounts the sales reps call first",
+  "opener": "We have twelve sales reps and each of them spends the first hour of the day deciding which accounts to call. They open the CRM, look at last orders and open complaints, and pick by feel. Yves, the sales director, wants them calling the accounts most likely to order this month or most likely to leave us, and today nobody knows which those are until the quarter is over.",
+  "answers": {
+    "output_form": "At the end each rep has a short list for the day, the accounts to call first and why, ready before they start.",
+    "objective": "The result we want is that the first hour of every rep goes to the right accounts, so that orders per rep go up and fewer accounts leave without a call.",
+    "owner": "Yves, the sales director, owns it.",
+    "success_measure": "Orders per rep per month, from twenty two to twenty six, and accounts lost without any contact in the previous month, from eight a quarter to two.",
+    "constraints": "It must read from the CRM we have and it must not send anything to a customer by itself; the rep makes the call.",
+    "scope_out": "New prospects are out of scope for the first version, only existing accounts.",
+    "current_cost": "Twelve reps times one hour a day, about two hundred and forty hours a month, on deciding rather than selling."
+  },
+  "best_option": {"trigger": 0, "input_form": 0, "output_form": 1, "who_acts": 0, "human_decision": 0, "systems_touched": 1, "entity_conflict": 1, "time_direction": 2, "speed_needed": 2, "volume": 1, "exceptions": 0, "knowledge_source": 3, "other_end": 1, "failure_today": 2, "done_today": 0, "detection_today": 1, "history_held": 0}
+}

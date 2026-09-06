@@ -35,7 +35,7 @@ def test_live_script_prints_per_turn_seconds():
     """[NFR-10] timings are measured, never promised."""
     src = (ROOT / "scripts" / "chat_live.py").read_text()
     assert "time.time()" in src and "turn" in src and "mean" in src
-    assert (ROOT / "tests" / "live_script.json").exists()
+    assert (ROOT / "tests" / "live" / "supplier_onboarding.json").exists()
 
 
 def test_extractor_schema_is_the_taxonomy_enum():

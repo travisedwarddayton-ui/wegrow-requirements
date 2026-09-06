@@ -1,0 +1,4 @@
+{
+  "topic": "intégration des fournisseurs",
+  "opener": "Chaque fois que nous signons un nouveau fournisseur, notre assistante achats collecte son extrait Kbis, ses coordonnées bancaires et son certificat qualité par courriel, les vérifie dans SAP et dans la liste de conformité, puis crée la fiche fournisseur à la main. Cela prend environ deux jours par fournisseur et nous en intégrons une quarantaine par mois."
+}

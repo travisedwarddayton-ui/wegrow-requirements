@@ -1,7 +1,7 @@
 """Drive one real conversation against the running service and the real model,
 printing the seconds each turn took. [NFR-10]
 
-    .venv/bin/python scripts/chat_live.py [base_url] [--script tests/live_script.json]
+    .venv/bin/python scripts/chat_live.py [base_url] [--script tests/live/supplier_onboarding.json]
 
 The script gives an opener, free text answers keyed by the item they answer,
 and the option index to click for everything else, so a run is reproducible;
@@ -28,7 +28,7 @@ def events(text: str):
 
 
 def main() -> None:
-    script_path = sys.argv[sys.argv.index("--script") + 1] if "--script" in sys.argv else "tests/live_script.json"
+    script_path = sys.argv[sys.argv.index("--script") + 1] if "--script" in sys.argv else "tests/live/supplier_onboarding.json"
     script = json.load(open(script_path))
     answers = script.get("answers", {})
     best = script.get("best_option", {})

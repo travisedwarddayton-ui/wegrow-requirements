@@ -1,0 +1,14 @@
+{
+  "topic": "monthly price list review",
+  "opener": "Every month our pricing team updates the price list for about three thousand products. They pull the cost price from SAP, competitor prices from a spreadsheet the sales reps fill in when they visit customers, and the margin targets from finance, then decide each price one by one in Excel and load the file into SAP. It takes the two of them a full week and last quarter three wrong prices reached customers.",
+  "answers": {
+    "output_form": "At the end there is a new price for every product loaded in SAP, with the reason for each change written next to it.",
+    "objective": "The result we want is a price list that is decided in a day, not a week, with no wrong price reaching a customer.",
+    "owner": "Arno, the head of pricing, is accountable for it.",
+    "success_measure": "Two numbers: days from cost update to published list, from five to one, and wrong prices reaching customers, from three a quarter to zero.",
+    "constraints": "It must load into SAP through the existing price file and it must not change a price by more than ten percent without a person approving it.",
+    "scope_out": "Customer specific contract prices are out of scope for the first version, only the public list.",
+    "current_cost": "Two people for a week every month, so about eighty hours a month, plus the margin lost on the wrong prices."
+  },
+  "best_option": {"trigger": 0, "input_form": 0, "output_form": 0, "who_acts": 1, "human_decision": 0, "systems_touched": 1, "entity_conflict": 1, "time_direction": 2, "speed_needed": 3, "volume": 2, "exceptions": 1, "knowledge_source": 0, "other_end": 1, "failure_today": 3, "done_today": 0, "detection_today": 0, "history_held": 0}
+}
