@@ -58,5 +58,18 @@ class Settings:
     # ---- privacy [NFR-06] ----
     ip_hash_salt: str = os.getenv("WG_IP_SALT", "")
 
+    # ---- voice dictation, transcribed on this box [FR-18] [NFR-16] ----
+    # CPU by decision (Travis, 6 September 2026): the 4090 is the Qwen server's.
+    voice_enabled: bool = os.getenv("WG_VOICE", "1") == "1"
+    voice_model: str = os.getenv("WG_VOICE_MODEL", "small")
+    voice_device: str = os.getenv("WG_VOICE_DEVICE", "cpu")
+    voice_compute: str = os.getenv("WG_VOICE_COMPUTE", "int8")
+    voice_threads: int = _int("WG_VOICE_THREADS", 8)
+    voice_language: str = os.getenv("WG_VOICE_LANGUAGE", "")          # empty: detect per clip
+    voice_max_seconds: int = _int("WG_VOICE_MAX_SECONDS", 90)
+    voice_max_bytes: int = _int("WG_VOICE_MAX_BYTES", 8_000_000)
+    max_voice_per_window: int = _int("WG_RATE_VOICE", 60)
+    hf_home: str = os.getenv("HF_HOME", "/mnt/projects/cache/huggingface")
+
 
 settings = Settings()

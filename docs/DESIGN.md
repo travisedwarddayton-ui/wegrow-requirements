@@ -255,8 +255,13 @@ GET  /                          the page
 GET  /health                    {ok, model, model_ready, catalogue, hypotheses, items, slots,
                                  lakehouse: {ok, tables}, sessions_open}
 GET  /catalogue                 hypotheses (id, name, group, summary), taxonomy, budget. No likelihoods.
-POST /session  {topic?}         -> {session_id, opener, question{evidence_id,text,options}, needed, budget}
+POST /session  {topic?}         -> {session_id, opener, question{evidence_id,text,options}, needed, budget,
+                                    voice{ready, max_seconds}}
 POST /turn     {session_id, message, turn_seq}   -> text/event-stream
+POST /transcribe?session_id=    body: the recorded clip (audio/webm, audio/mp4, audio/ogg)
+                                -> {text, language, language_probability, seconds, took_s}
+                                404 no session, 409 finished, 503 voice not ready, 413 over
+                                the byte cap, 422 undecodable or over the length cap  [FR-18]
 GET  /pack/{session_id}.json    the pack, 404 until finished
 GET  /pack/{session_id}         printable page
 ```
@@ -298,6 +303,11 @@ input cap, session TTL two hours in cache, forever in the lake.
   pack shows both with their turns.
 - Visitor asks a question instead of answering: refine yields unknown, the
   pending item is recorded unknown, the reply moves on.
+- Speech model not loaded (disabled, still loading, failed): `/session` says
+  voice is not ready, the page shows no Speak control, typing works. A clip
+  the recogniser cannot use answers 4xx with a reason and the page tells the
+  visitor to try again or type. A misheard word is the visitor's to correct
+  before sending: the transcript is never sent by itself. [FR-18] [NFR-16]
 
 ## Idempotency and re-run semantics
 

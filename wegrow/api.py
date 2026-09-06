@@ -4,6 +4,7 @@
     GET  /catalogue              shapes and taxonomy, no likelihoods      [NFR-06]
     POST /session                open a conversation                     [FR-10] [FR-17]
     POST /turn                   one streamed turn (SSE)                  [FR-01] [FR-10]
+    POST /transcribe?session_id  audio bytes in, the words out            [FR-18] [NFR-16]
     GET  /pack/{id}.json         the requirements pack                    [FR-09]
     GET  /pack/{id}              the printable pack                       [FR-09]
 
@@ -35,6 +36,7 @@ from .config import settings
 from .llm import healthy
 from .sessions import store_sessions as sessions
 from .render import render_pack
+from .voice import ClipRejected, VoiceUnavailable, transcriber
 
 log = logging.getLogger("wg.api")
 router = APIRouter()
@@ -92,6 +94,7 @@ async def health():
             "catalogue": f"{cat.id}@{cat.version}", "hypotheses": len(cat.hypotheses),
             "items": len(cat.diagnostic), "slots": len(cat.valuation),
             "lakehouse": await asyncio.to_thread(store.health) if settings.persist_enabled else {"ok": None, "tables": {}},
+            "voice": transcriber.status(),
             "sessions_open": len(sessions)}
 
 
@@ -132,7 +135,40 @@ async def start(body: StartBody, request: Request):
             "question": {"evidence_id": step.evidence.id, "kind": step.evidence.kind, "text": text,
                          "options": [{"id": st.id, "label": st.label} for st in step.evidence.states
                                      if step.evidence.kind != "valuation" or st.unknown]},
-            "needed": cat.min_questions, "budget": cat.max_questions}
+            "needed": cat.min_questions, "budget": cat.max_questions,
+            "voice": {"ready": transcriber.ready, "max_seconds": transcriber.max_seconds}}
+
+
+@router.post("/transcribe")
+async def transcribe(request: Request, session_id: str):
+    """[FR-18] [NFR-16] The visitor's clip to words, on this box, for the text box.
+
+    Only a live conversation may use it, so the endpoint is not a public
+    transcription service; it is rate limited per client like every route.
+    The bytes are decoded, transcribed and dropped.
+    """
+    who = client_hash(request)
+    rate_limit("voice", who, settings.max_voice_per_window)
+    s = sessions.get(session_id)
+    if s is None:
+        raise HTTPException(404, "That conversation has expired. Start again.")
+    if s.finished:
+        raise HTTPException(409, "That conversation is complete.")
+    if not transcriber.ready:
+        raise HTTPException(503, "Voice is not available right now. Type your answer.")
+    declared = request.headers.get("content-length")
+    if declared and declared.isdigit() and int(declared) > settings.voice_max_bytes:
+        raise HTTPException(413, "That recording is too long.")
+    raw = await request.body()
+    if len(raw) > settings.voice_max_bytes:
+        raise HTTPException(413, "That recording is too long.")
+    try:
+        out = await asyncio.to_thread(transcriber.transcribe, raw)
+    except ClipRejected as e:
+        raise HTTPException(422, f"That recording could not be used ({e}).")
+    except VoiceUnavailable:
+        raise HTTPException(503, "Voice is not available right now. Type your answer.")
+    return JSONResponse(out, headers={"Cache-Control": "no-store"})
 
 
 @router.post("/turn")

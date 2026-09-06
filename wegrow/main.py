@@ -15,6 +15,7 @@ from fastapi.staticfiles import StaticFiles
 from .api import router
 from .catalogue import catalogue, extension
 from .config import ROOT, settings
+from .voice import transcriber
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(name)s %(levelname)s %(message)s")
 log = logging.getLogger("wg.main")
@@ -34,6 +35,8 @@ async def _validate_catalogue() -> None:
     cat, ext = catalogue(), extension()
     log.info("catalogue %s@%s: %d shapes, %d items, %d slots, %d categories",
              cat.id, cat.version, len(cat.hypotheses), len(cat.diagnostic), len(cat.valuation), len(ext.categories))
+    # [FR-18] [NFR-16] the speech model loads in the background; the conversation never waits for it.
+    transcriber.start_loading()
 
 
 @app.get("/", include_in_schema=False)

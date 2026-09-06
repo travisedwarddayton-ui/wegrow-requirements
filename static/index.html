@@ -27,6 +27,9 @@
 .opt{background:var(--surface);border:1px solid var(--line-strong);padding:7px 12px;font:inherit;font-size:14px;color:var(--ink);cursor:pointer}
 .opt:hover{background:var(--tint);border-color:var(--blue-link);color:var(--blue-link)}
 .compose{display:flex;gap:10px;margin-top:16px;align-items:flex-end}
+.compose .btn.rec{background:var(--warn);border-color:var(--warn);color:#fff}
+.compose .btn.rec:before{content:"";display:inline-block;width:8px;height:8px;background:#fff;margin-right:8px;vertical-align:1px;animation:wg-pulse 1s infinite}
+@keyframes wg-pulse{50%{opacity:.25}}
 .compose textarea{flex:1;min-height:74px;padding:10px 12px;border:1px solid var(--line-strong);font:inherit;font-size:15px;resize:vertical}
 .progress{display:flex;align-items:center;gap:12px;font-size:13px;color:var(--muted);margin-top:10px}
 .progress .track{flex:1;height:4px;background:var(--gray)}
@@ -71,6 +74,7 @@
     <div data-req="FR-05">At most <b id="f-budget">14</b> questions</div>
     <div data-req="FR-09">Ends with <b>a requirements pack</b> you can keep</div>
     <div data-req="NFR-15">What you write is <b>kept as the record</b>; no name or email is asked for</div>
+    <div data-req="FR-18 NFR-16">You can <b>speak your answers</b>; the words are written down on this server and nothing leaves it</div>
   </div>
 </div>
 
@@ -88,7 +92,8 @@
     <div class="thread" id="thread" data-req="FR-01"></div>
     <div class="options" id="options" data-req="FR-12"></div>
     <div class="compose" id="compose" data-req="FR-01">
-      <textarea id="text" placeholder="Answer in your own words, or pick an option above" data-req="FR-01"></textarea>
+      <textarea id="text" placeholder="Answer in your own words, speak it, or pick an option above" data-req="FR-01 FR-18"></textarea>
+      <button class="btn ghost hidden" id="speak" type="button" title="Speak your answer; the words are written down on this server and put in the box for you to check" data-req="FR-18 NFR-16">Speak</button>
       <button class="btn" id="send" data-req="FR-01">Send</button>
     </div>
     <div class="progress" data-req="FR-05"><span id="asked">Question 0 of 14</span><div class="track"><div class="fill" id="fill"></div></div><span id="stored" data-req="FR-11"></span></div>
@@ -121,7 +126,8 @@
 
 <script>
 (function(){
-  var S = {id:null, seq:0, budget:14, needed:6, busy:false, groups:{}};
+  var S = {id:null, seq:0, budget:14, needed:6, busy:false, groups:{}, voiceMax:90};
+  var V = {on:false, rec:null, stream:null, chunks:[], timer:null};
   var $ = function(id){return document.getElementById(id)};
   var GROUP = {stakeholder:"Stakeholders", driver:"Business drivers", use_case:"Use cases", functional:"Functional",
                data:"Data", non_functional:"Non functional", scope:"Scope boundaries", open_question:"Open questions"};
@@ -194,6 +200,7 @@
   }
 
   function send(text){
+    if(V.on) stopRec();
     text=(text||$("text").value).trim(); if(!text||S.busy) return;
     S.busy=true; $("send").disabled=true; $("text").value=""; $("options").innerHTML="";
     say("visitor", text); status("Reading what you wrote, and saving what it states.");
@@ -210,9 +217,48 @@
     fetch("/session",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({topic:$("topic").value})})
       .then(function(r){ if(!r.ok){return r.json().then(function(j){throw new Error(j.detail||r.status);});} return r.json();})
       .then(function(j){S.id=j.session_id; S.seq=0; S.budget=j.budget; S.needed=j.needed; $("f-budget").textContent=j.budget;
+        if(j.voice&&j.voice.ready&&canRecord()){S.voiceMax=j.voice.max_seconds||S.voiceMax; $("speak").classList.remove("hidden");}
         $("start").classList.add("hidden"); $("conv").classList.remove("hidden"); say("assistant", j.opener); options(j.question); progress(1); $("text").focus();})
       .catch(function(err){$("begin").disabled=false; $("start-status").textContent="Could not start: "+(err.message||err);});
   };
+  // Voice dictation [FR-18]: record in the browser, transcribe on this server, put the words in the box.
+  // The visitor checks the words and sends them; only then do they become part of the record.
+  function canRecord(){return !!(navigator.mediaDevices&&navigator.mediaDevices.getUserMedia&&window.MediaRecorder);}
+  function recMime(){var c=["audio/webm;codecs=opus","audio/webm","audio/mp4","audio/ogg;codecs=opus"]; for(var i=0;i<c.length;i++){if(MediaRecorder.isTypeSupported(c[i])) return c[i];} return "";}
+  function speakLabel(on){var b=$("speak"); b.textContent=on?"Stop":"Speak"; b.classList.toggle("rec",on);}
+  function startRec(){
+    if(V.on||S.busy) return;
+    navigator.mediaDevices.getUserMedia({audio:true}).then(function(stream){
+      V.stream=stream; V.chunks=[];
+      var m=recMime(); V.rec=m?new MediaRecorder(stream,{mimeType:m}):new MediaRecorder(stream);
+      V.rec.ondataavailable=function(e){if(e.data&&e.data.size) V.chunks.push(e.data);};
+      V.rec.onstop=upload;
+      V.rec.start(); V.on=true; speakLabel(true);
+      status("Listening. Say your answer, then press Stop. Recording stops by itself after "+S.voiceMax+" seconds.");
+      V.timer=setTimeout(stopRec, S.voiceMax*1000);
+    }).catch(function(err){status("The microphone could not be used ("+(err&&err.name?err.name:err)+"). You can type instead.");});
+  }
+  function stopRec(){
+    if(!V.on) return;
+    V.on=false; clearTimeout(V.timer); speakLabel(false);
+    try{V.rec.stop();}catch(e){upload();}
+  }
+  function upload(){
+    if(V.stream){V.stream.getTracks().forEach(function(t){t.stop();}); V.stream=null;}
+    var blob=new Blob(V.chunks,{type:(V.rec&&V.rec.mimeType)||"audio/webm"}); V.chunks=[];
+    if(!blob.size){status("Nothing was recorded. Try again, or type."); return;}
+    status("Writing down what you said."); $("speak").disabled=true;
+    fetch("/transcribe?session_id="+encodeURIComponent(S.id),{method:"POST",headers:{"content-type":blob.type||"application/octet-stream"},body:blob})
+      .then(function(r){ if(!r.ok){return r.json().then(function(j){throw new Error(j.detail||r.status);});} return r.json();})
+      .then(function(j){
+        if(!j.text){status("No words were heard. Try again, or type."); return;}
+        var t=$("text"); t.value=(t.value.trim()?t.value.replace(/\s+$/,"")+" ":"")+j.text; t.focus();
+        status("Check the words, change anything that is wrong, then press Send.");
+      })
+      .catch(function(err){status("Voice did not work ("+(err.message||err)+"). You can type instead.");})
+      .then(function(){$("speak").disabled=false;});
+  }
+  $("speak").onclick=function(){if(V.on) stopRec(); else startRec();};
   $("send").onclick=function(){send();};
   $("text").addEventListener("keydown",function(ev){if(ev.key==="Enter"&&!ev.shiftKey){ev.preventDefault(); send();}});
 })();

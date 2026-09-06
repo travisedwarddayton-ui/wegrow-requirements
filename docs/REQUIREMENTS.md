@@ -28,6 +28,9 @@ definition of "100 percent grounded" for this repository.
 | S14 | Arno, same call, 12:40:33: "if the UX looks good next week, then we have time to feed it with more context coming from the Bartholdi expertise so that it goes two levels deeper on a couple of topics" | S1 row |
 | S15 | Hostnames on realtimedata.ai are served through the `apostles` Cloudflare named tunnel; origin apps bind loopback; geo rules gate proxied hosts | memory `infra_apostles_cloudflare` |
 | S16 | Travis, same call, 12:39:28: "That was my agreed upon deliverable" and 12:48:04 Arno: "Monday, we will review together your skeleton" | S1 row |
+| S17 | Travis, 6 September 2026, later the same day: "make a voice dictation option so that the person can speak to the requirements" | this session's prompt |
+| S18 | Travis, 6 September 2026, on where transcription runs: "we can use CPU for voice transcription, and the qwen model for generating responses"; the 4090 holds the Qwen server at its memory ceiling | this session's prompt; memory `local_llm_server` |
+| S19 | The transcription procedure already built on this box: faster-whisper, `small`, int8, a fixed thread count, HF cache at `/mnt/projects/cache/huggingface` | `~/live-transcribe/live_transcribe.py`; memory `project_live_transcribe` |
 
 ## Functional requirements
 
@@ -116,6 +119,11 @@ Statement: The page states plainly what it is, how many questions it will put, a
 Source: S16; S2.
 Acceptance: the opener and the page header carry those three facts.
 
+### FR-18 Voice dictation
+Statement: The visitor can speak an answer instead of typing it. A Speak control records in the browser; the recording is transcribed on this server and the words are placed in the text box, where the visitor checks them, corrects anything misheard, and sends them. A dictated answer then goes through the same turn as a typed one. When voice is unavailable the control is not shown and typing continues to work; a failure during dictation says so and the visitor can type.
+Source: S17. The check before sending follows S3 (a requirement is drawn back to the visitor's verbatim words, so the words must be the visitor's, not the recogniser's).
+Acceptance: `POST /transcribe` returns the words for a live session; the page shows the control only when the session reports voice ready; the control and the text box carry the id; the transcript is put in the box and not sent by itself.
+
 ## Non functional requirements
 
 ### NFR-01 Idempotency
@@ -192,3 +200,8 @@ Acceptance: `tests/test_traceability.py` passes only at 100 percent on both dire
 Statement: The opener tells the visitor that what they write is kept as the record of the requirements; the page asks for no name, no email and no company.
 Source: S4 rule 6; FR-17.
 Acceptance: the opener text contains the statement; the page has no identity fields.
+
+### NFR-16 Speech recognition on this box, on the CPU, audio never kept
+Statement: Transcription runs inside the service with faster-whisper on the CPU (`small`, int8, a fixed thread count), the procedure already built on this box; no browser speech API and no third party speech service is used, so no audio leaves the server. The model loads in the background at start and the conversation never waits for it. The audio bytes are decoded, transcribed and dropped; nothing is written. Only a live conversation may call the endpoint; clips are capped in length and size and calls are rate limited per client. Health reports the voice state.
+Source: S18 (the CPU decision, which for this workload supersedes the GPU rule because the card is the Qwen server's); S19; S10; NFR-06.
+Acceptance: `tests/test_voice.py`: the page carries no `SpeechRecognition`, the voice module opens no network client, the endpoint answers 503 while not ready, 404 without a session, 413 over the size cap and 422 for a clip over the length cap; a measured run on this CPU is recorded in `docs/STATE_*.md`.
