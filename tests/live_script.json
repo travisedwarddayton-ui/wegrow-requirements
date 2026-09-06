@@ -1,0 +1,16 @@
+{
+  "topic": "supplier onboarding",
+  "opener": "Every time we sign a new supplier, our purchasing assistant collects their company registration, bank details and quality certificate by email, checks them against the ERP and the compliance list, then creates the vendor record by hand. It takes about two days per supplier and we onboard around 40 a month.",
+  "answers": {
+    "output_form": "At the end the supplier exists as a vendor record in the ERP with its bank details verified.",
+    "objective": "The result we want is a supplier live in the ERP within one day of signing.",
+    "owner": "The head of purchasing, Marta, owns it.",
+    "success_measure": "The number is days from signature to first order: from ten to two.",
+    "constraints": "It must keep working with SAP and it must not store bank details outside the EU.",
+    "scope_out": "Supplier performance scoring is out of scope for the first version.",
+    "current_cost": "Today it costs us roughly 80 hours of the assistant's time a month."
+  },
+  "best_option": {"trigger": 1, "input_form": 1, "output_form": 0, "who_acts": 3, "human_decision": 1, "systems_touched": 1,
+                  "entity_conflict": 1, "time_direction": 0, "speed_needed": 2, "volume": 1, "exceptions": 1,
+                  "knowledge_source": 2, "other_end": 2, "failure_today": 0, "done_today": 0, "detection_today": 2, "history_held": 1}
+}

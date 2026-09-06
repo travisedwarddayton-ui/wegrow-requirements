@@ -1,0 +1,221 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Requirements conversation</title>
+<meta name="description" content="Describe the work you want automated or helped by AI. At most fourteen questions, every requirement saved as you state it, and a requirements pack at the end.">
+<link rel="stylesheet" href="/static/theme.css">
+<style>
+.hero{padding:34px 0 18px;border-bottom:1px solid var(--line)}
+.hero h1{font-size:34px;line-height:1.1;display:inline-block}
+.hero h1:after{content:"";display:block;height:3px;background:var(--blue);margin-top:12px;width:64px}
+.hero p{max-width:70ch;margin:14px 0 0;font-size:16px}
+.facts{display:flex;flex-wrap:wrap;gap:24px;margin-top:14px;font-size:14px;color:var(--muted)}
+.facts b{color:var(--ink);font-weight:600}
+.cols{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(300px,1fr);gap:28px;align-items:start;padding:24px 0 48px}
+@media screen and (max-width:900px){.cols{grid-template-columns:1fr}}
+.start{background:var(--panel);padding:20px;border-top:3px solid var(--blue)}
+.start label{display:block;font-size:13px;color:var(--muted);margin-bottom:6px}
+.start input{width:100%;padding:10px 12px;border:1px solid var(--line-strong);font:inherit;font-size:15px;margin-bottom:12px}
+.thread{display:flex;flex-direction:column;gap:14px;min-height:200px}
+.msg{max-width:92%;padding:12px 14px;font-size:15px;line-height:1.5;white-space:pre-wrap}
+.msg.assistant{background:var(--panel);border-left:3px solid var(--blue);align-self:flex-start}
+.msg.visitor{background:var(--tint);border-right:3px solid var(--blue-link);align-self:flex-end}
+.msg.final{border-left-color:var(--good)}
+.options{display:flex;flex-wrap:wrap;gap:8px;margin-top:4px}
+.opt{background:var(--surface);border:1px solid var(--line-strong);padding:7px 12px;font:inherit;font-size:14px;color:var(--ink);cursor:pointer}
+.opt:hover{background:var(--tint);border-color:var(--blue-link);color:var(--blue-link)}
+.compose{display:flex;gap:10px;margin-top:16px;align-items:flex-end}
+.compose textarea{flex:1;min-height:74px;padding:10px 12px;border:1px solid var(--line-strong);font:inherit;font-size:15px;resize:vertical}
+.progress{display:flex;align-items:center;gap:12px;font-size:13px;color:var(--muted);margin-top:10px}
+.progress .track{flex:1;height:4px;background:var(--gray)}
+.progress .fill{height:4px;background:var(--blue);width:0}
+.side{display:flex;flex-direction:column;gap:18px;position:sticky;top:72px}
+.side h3{font-size:15px}
+.side .tile{padding:14px 16px}
+.reqs{display:flex;flex-direction:column;gap:8px;max-height:46vh;overflow:auto}
+.req{padding:8px 0;border-bottom:1px solid var(--line);font-size:14px}
+.req .n{color:var(--muted);font-size:12px;margin-right:6px}
+.req .q{color:var(--muted);font-size:12.5px;margin-top:3px;border-left:3px solid var(--line-strong);padding-left:8px}
+.group{font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:var(--blue-link);font-weight:600;margin-top:8px}
+.rank{display:flex;flex-direction:column;gap:6px}
+.rank .row{font-size:13.5px}
+.rank .row .lab{display:flex;justify-content:space-between}
+.rank .row .lab b{font-weight:600;color:var(--ink)}
+.rank .track{height:6px;background:var(--gray)}
+.rank .fill{height:6px;background:var(--blue)}
+.rank .delta{color:var(--muted);font-size:12px;margin-left:6px}
+.against li,.would li{font-size:13px;margin:4px 0}
+.status{font-size:13px;color:var(--muted);margin-top:6px;min-height:18px}
+.banner{background:var(--warn-bg);border-left:3px solid var(--warn);padding:10px 12px;font-size:14px;color:var(--warn);display:none}
+.banner.on{display:block}
+.pack{border-top-color:var(--good)}
+.pack .btn{margin-right:8px;margin-top:8px}
+.hidden{display:none}
+</style>
+</head>
+<body>
+<div class="rule4" data-req="NFR-11"><i></i><i></i><i></i><i></i></div>
+<div class="topbar" data-req="NFR-11 FR-17"><div class="wrap">
+  <a class="brand" href="/" data-req="FR-17">Requirements <span>conversation</span></a>
+  <nav><a href="#how" data-req="FR-17">How it works</a><a href="/health" data-req="FR-15">Status</a></nav>
+</div></div>
+
+<div class="wrap">
+<div class="hero" id="how" data-req="FR-17 NFR-15">
+  <div class="eyebrow" data-req="FR-17">Bartholdi Labs with WeGrow</div>
+  <h1 data-req="FR-17">Tell us what should be built</h1>
+  <p data-req="FR-17 FR-01">Describe, in your own words, the piece of work you want automated or helped by AI: what happens today, who is involved, what goes wrong. The conversation puts only the questions that separate what could be built, and saves every requirement you state as you state it.</p>
+  <div class="facts">
+    <div data-req="FR-05">At most <b id="f-budget">14</b> questions</div>
+    <div data-req="FR-09">Ends with <b>a requirements pack</b> you can keep</div>
+    <div data-req="NFR-15">What you write is <b>kept as the record</b>; no name or email is asked for</div>
+  </div>
+</div>
+
+<div class="cols">
+<main>
+  <div class="start" id="start" data-req="FR-10 FR-14">
+    <label for="topic" data-req="FR-14">What is the work about, in a few words (optional; it only helps the wording of the questions)</label>
+    <input id="topic" maxlength="120" placeholder="For example: onboarding new suppliers, monthly price reviews, customer returns" data-req="FR-14">
+    <button class="btn" id="begin" data-req="FR-10">Start the conversation</button>
+    <div class="status" id="start-status" data-req="FR-13"></div>
+  </div>
+
+  <div id="conv" class="hidden" data-req="FR-01">
+    <div class="banner" id="banner" data-req="FR-13"></div>
+    <div class="thread" id="thread" data-req="FR-01"></div>
+    <div class="options" id="options" data-req="FR-12"></div>
+    <div class="compose" id="compose" data-req="FR-01">
+      <textarea id="text" placeholder="Answer in your own words, or pick an option above" data-req="FR-01"></textarea>
+      <button class="btn" id="send" data-req="FR-01">Send</button>
+    </div>
+    <div class="progress" data-req="FR-05"><span id="asked">Question 0 of 14</span><div class="track"><div class="fill" id="fill"></div></div><span id="stored" data-req="FR-11"></span></div>
+    <div class="status" id="status" data-req="FR-13"></div>
+  </div>
+</main>
+
+<aside class="side">
+  <div class="tile" data-req="FR-02 FR-03">
+    <h3>Requirements captured <span class="muted" id="req-count">0</span></h3>
+    <div class="reqs" id="reqs"><p class="muted small" id="reqs-empty">Nothing yet. Each requirement appears here with the words it rests on.</p></div>
+  </div>
+  <div class="tile" data-req="FR-07">
+    <h3>What separates the possibilities</h3>
+    <p class="muted small" id="board-note">No explanation is shown before enough has been gathered.</p>
+    <div class="rank" id="rank"></div>
+    <div id="against-wrap" class="hidden"><div class="group">Argues against the leader</div><ul class="against" id="against"></ul></div>
+    <div id="would-wrap" class="hidden"><div class="group">Would change the reading</div><ul class="would" id="would"></ul></div>
+  </div>
+  <div class="tile pack hidden" id="pack" data-req="FR-09">
+    <h3>The requirements pack</h3>
+    <p class="small" id="pack-line"></p>
+    <a class="btn" id="pack-html" target="_blank" data-req="FR-09">Open the pack</a>
+    <a class="btn ghost" id="pack-json" target="_blank" data-req="FR-09">JSON</a>
+  </div>
+</aside>
+</div>
+</div>
+<footer><div class="wrap" data-req="FR-17">Bartholdi Labs with WeGrow · requirements conversation · answers are kept as the record the requirements rest on.</div></footer>
+
+<script>
+(function(){
+  var S = {id:null, seq:0, budget:14, needed:6, busy:false, groups:{}};
+  var $ = function(id){return document.getElementById(id)};
+  var GROUP = {stakeholder:"Stakeholders", driver:"Business drivers", use_case:"Use cases", functional:"Functional",
+               data:"Data", non_functional:"Non functional", scope:"Scope boundaries", open_question:"Open questions"};
+
+  function el(tag, cls, text){var e=document.createElement(tag); if(cls) e.className=cls; if(text!=null) e.textContent=text; return e;}
+  function say(role, text, final){var m=el("div","msg "+role+(final?" final":""), text); $("thread").appendChild(m); m.scrollIntoView({block:"end"}); return m;}
+  function status(t){$("status").textContent=t||"";}
+  function progress(asked){asked=Math.min(asked,S.budget); $("asked").textContent="Question "+asked+" of "+S.budget; $("fill").style.width=Math.round(100*asked/S.budget)+"%";}
+
+  function options(q){
+    var box=$("options"); box.innerHTML="";
+    if(!q||!q.options) return;
+    q.options.forEach(function(o){var b=el("button","opt",o.label); b.type="button"; b.setAttribute("data-req","FR-12"); b.onclick=function(){send(o.label);}; box.appendChild(b);});
+  }
+
+  function addRequirement(r){
+    $("reqs-empty").classList.add("hidden");
+    var g=S.groups[r.group];
+    if(!g){g=el("div"); g.appendChild(el("div","group",GROUP[r.group]||r.group)); S.groups[r.group]=g; $("reqs").appendChild(g);}
+    var d=el("div","req"); d.setAttribute("data-req","FR-02 FR-08");
+    var n=el("span","n","R"+r.seq); d.appendChild(n);
+    var c=el("span","chip",r.category); d.appendChild(c); d.appendChild(document.createTextNode(" "+r.statement));
+    var q=el("div","q",r.quote); d.appendChild(q); g.appendChild(d);
+    $("req-count").textContent=String(Number($("req-count").textContent)+1);
+  }
+
+  function board(h){
+    if(!h.ready){$("board-note").textContent=h.readings+" of at least "+h.needed+" readings before any reading is shown."; $("rank").innerHTML=""; $("against-wrap").classList.add("hidden"); $("would-wrap").classList.add("hidden"); return;}
+    $("board-note").textContent="Ranked by the evidence so far. Read it for what argues against the leader.";
+    var r=$("rank"); r.innerHTML="";
+    h.ranked.forEach(function(x){
+      var row=el("div","row"); var lab=el("div","lab"); var name=el("span",null,x.name); if(x.id===h.leader){name=el("b",null,x.name);}
+      var pct=el("span",null,Math.round(100*x.probability)+"%");
+      if(x.delta){var dl=el("span","delta",(x.delta>0?"+":"")+Math.round(100*x.delta)); pct.appendChild(dl);}
+      lab.appendChild(name); lab.appendChild(pct); row.appendChild(lab);
+      var t=el("div","track"); var f=el("div","fill"); f.style.width=Math.round(100*x.probability)+"%"; t.appendChild(f); row.appendChild(t); r.appendChild(row);
+    });
+    var a=$("against"); a.innerHTML=""; (h.against_leader||[]).forEach(function(x){a.appendChild(el("li",null,x.prompt+" : "+x.label));});
+    $("against-wrap").classList.toggle("hidden", !(h.against_leader||[]).length);
+    var w=$("would"); w.innerHTML=""; (h.would_change||[]).forEach(function(x){w.appendChild(el("li",null,x.prompt));});
+    $("would-wrap").classList.toggle("hidden", !(h.would_change||[]).length);
+  }
+
+  function packReady(){
+    $("pack").classList.remove("hidden");
+    $("pack-line").textContent="Every requirement with its source, the open questions, and the evidence.";
+    $("pack-html").href="/pack/"+S.id; $("pack-json").href="/pack/"+S.id+".json";
+    $("compose").classList.add("hidden"); $("options").innerHTML="";
+  }
+
+  function handle(e){
+    if(e.type==="requirement") addRequirement(e);
+    else if(e.type==="hypotheses") board(e);
+    else if(e.type==="question"){progress(e.asked+1); options(e);}
+    else if(e.type==="reply"){say("assistant", e.text, !!e.final); if(e.final) packReady();}
+    else if(e.type==="warning"){$("banner").textContent="This turn could not be saved to the record. The conversation continues; the pack will hold what was saved."; $("banner").classList.add("on");}
+    else if(e.type==="error"){status("Something went wrong ("+e.message+"). You can send the same message again.");}
+    else if(e.type==="done"){$("stored").textContent=e.stored?"saved":""; if(e.finished) progress(S.budget);}
+  }
+
+  function stream(resp, onEvent){
+    var reader=resp.body.getReader(), dec=new TextDecoder(), buf="";
+    return reader.read().then(function step(r){
+      if(r.done){return;}
+      buf+=dec.decode(r.value,{stream:true});
+      var parts=buf.split("\n\n"); buf=parts.pop();
+      parts.forEach(function(p){var line=p.split("\n").filter(function(l){return l.indexOf("data: ")===0;}).map(function(l){return l.slice(6);}).join(""); if(line){try{onEvent(JSON.parse(line));}catch(err){}}});
+      return reader.read().then(step);
+    });
+  }
+
+  function send(text){
+    text=(text||$("text").value).trim(); if(!text||S.busy) return;
+    S.busy=true; $("send").disabled=true; $("text").value=""; $("options").innerHTML="";
+    say("visitor", text); status("Reading what you wrote, and saving what it states.");
+    var seq=S.seq+1;
+    fetch("/turn",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({session_id:S.id,message:text,turn_seq:seq})})
+      .then(function(resp){ if(!resp.ok){return resp.json().then(function(j){throw new Error(j.detail||resp.status);});} S.seq=seq; return stream(resp, handle);})
+      .then(function(){status("");})
+      .catch(function(err){status(String(err.message||err));})
+      .then(function(){S.busy=false; $("send").disabled=false; $("text").focus();});
+  }
+
+  $("begin").onclick=function(){
+    $("begin").disabled=true; $("start-status").textContent="Opening the conversation.";
+    fetch("/session",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({topic:$("topic").value})})
+      .then(function(r){ if(!r.ok){return r.json().then(function(j){throw new Error(j.detail||r.status);});} return r.json();})
+      .then(function(j){S.id=j.session_id; S.seq=0; S.budget=j.budget; S.needed=j.needed; $("f-budget").textContent=j.budget;
+        $("start").classList.add("hidden"); $("conv").classList.remove("hidden"); say("assistant", j.opener); options(j.question); progress(1); $("text").focus();})
+      .catch(function(err){$("begin").disabled=false; $("start-status").textContent="Could not start: "+(err.message||err);});
+  };
+  $("send").onclick=function(){send();};
+  $("text").addEventListener("keydown",function(ev){if(ev.key==="Enter"&&!ev.shiftKey){ev.preventDefault(); send();}});
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,638 @@
+# Solution shapes: the competing hypotheses of a requirements conversation, and
+# the evidence that separates them.
+#
+# This file is the product. The engine (ach-engine, pinned) is generic;
+# everything specific to eliciting requirements for automation or AI lives
+# here as authored priors. They are Travis Dayton's priors as written down by
+# his assistant on 2026-09-06 from the Friday 4 September call, not a survey,
+# and the honest way to treat them is as a starting set that every completed
+# conversation updates.
+#
+# WHY SHAPES COMPETE. A requirements interview has a finite budget of the
+# other person's patience (fourteen questions, the figure Travis gave on the
+# call). What decides which requirements matter is the shape the solution has
+# to take: a forecast needs history and a horizon, a straight through
+# automation needs the exception rules, an assistant needs the knowledge
+# source. So the hypotheses are shapes, grouped by Davenport and Ronanki's
+# three types of AI project (HBR, Jan to Feb 2018): process automation,
+# cognitive insight, cognitive engagement. Eight shapes, three groups.
+#
+# AUTHORING RULES (same as the readiness catalogue)
+#   - Questions ask about what happens today, never about preferences or
+#     maturity. "What starts the work" is answerable; "do you need AI" is not.
+#   - Likelihood ratios are against a neutral 1.0. A blank cell means the
+#     answer says nothing about that shape. Most cells are blank.
+#   - Ratios stay moderate (roughly 0.3 to 4.0). Naive Bayes overcounts
+#     correlated evidence, so extreme cells manufacture false confidence.
+#   - Every item carries an explicit "do not know" state that moves nothing.
+#   - Capture slots (kind: valuation) never move the posterior. They are the
+#     requirement slots every pack needs, asked once the shape has settled.
+#
+# CALIBRATION STATUS: UNVALIDATED. Backtest against the recorded Bartholdi
+# conversations (Beta, PFG, Billecart, InVivo) before the priors are trusted.
+#
+# NO DOMAIN VOCABULARY. Nothing here names sales, pricing, master data or any
+# other topic. A topic pack that goes "two levels deeper" (Arno, 4 Sept) is a
+# second file merged at load, never a branch in code.
+
+id: solution_shapes
+version: "1.0.0"
+title: What has to be built
+
+max_questions: 14
+min_questions: 6
+confidence_stop: 0.55
+min_information_gain: 0.02
+
+# ---------------------------------------------------------------- taxonomy
+# ISO/IEC/IEEE 29148 shaped, as already used for Bartholdi work (Billecart
+# requirements table, Beta quality attribute workshop). group -> categories.
+taxonomy:
+  stakeholder: [actor]
+  driver: [business_driver]
+  use_case: [use_case]
+  functional: [functional]
+  data: [source, type, quality, consumer, information_need, constraint]
+  non_functional: [performance, availability, security, compliance, usability, integration, maintainability, language]
+  scope: [out_of_scope]
+  open_question: [open_question]
+
+# ---------------------------------------------------------------- hypotheses
+hypotheses:
+  # ----- process automation (Davenport and Ronanki type 1)
+  - id: workflow_automation
+    name: A recurring workflow done by hand
+    group: process_automation
+    prior: 1.3
+    layer: upstream
+    domain: technical
+    summary: >
+      A multi step piece of work that happens again and again, moves between
+      systems and people, and is carried by hand today. The build takes the
+      routine cases straight through and routes the exceptions to a person.
+    consequence: >
+      Hours lost to copying between systems, delays while a case waits for the
+      next pair of hands, and errors that appear where the copying happened.
+    first_move: >
+      Write the routine case as steps with its inputs and outputs, and list the
+      exceptions with who decides them today.
+    needs: [trigger, input_form, output_form, who_acts, human_decision, systems_touched, exceptions, speed_needed, volume, objective, owner, success_measure, constraints]
+
+  - id: document_extraction
+    name: Documents that must become records
+    group: process_automation
+    prior: 1.1
+    layer: upstream
+    domain: technical
+    summary: >
+      Information arrives as documents, emails, scans or photos and has to be
+      turned into structured records. The build reads the documents, fills the
+      records and flags the ones it cannot read with confidence.
+    consequence: >
+      Re-keying, backlog when volume rises, and records that differ from the
+      document they came from.
+    first_move: >
+      Collect fifty real documents with the records they produced, and mark
+      which fields are hard.
+    needs: [trigger, input_form, output_form, who_acts, exceptions, volume, speed_needed, objective, owner, success_measure, constraints]
+
+  - id: data_unification
+    name: The same thing in several systems
+    group: process_automation
+    prior: 1.1
+    layer: upstream
+    domain: technical
+    summary: >
+      A customer, product, supplier or site exists in more than one system and
+      the versions disagree. The build reconciles them into one trusted record
+      and keeps the systems in step.
+    consequence: >
+      Reports that disagree, hours spent settling which version is right, and
+      automations that fail because they trusted the wrong one.
+    first_move: >
+      Name the three entities that disagree most, and who owns each one.
+    needs: [entity_conflict, systems_touched, input_form, output_form, who_acts, done_today, objective, owner, success_measure, constraints]
+
+  # ----- cognitive insight (type 2)
+  - id: decision_support
+    name: A recurring decision without a trusted view
+    group: cognitive_insight
+    prior: 1.2
+    layer: upstream
+    domain: organisational
+    summary: >
+      Someone decides the same kind of thing regularly and assembles the
+      numbers by hand each time, or decides without them. The build gives them
+      one trusted view before the decision and records what was decided.
+    consequence: >
+      Decisions made on the wrong number, meetings spent arguing about the
+      figure rather than the decision, and no record of why a call was made.
+    first_move: >
+      Write down the decision, who makes it, how often, and the three numbers it
+      rests on.
+    needs: [trigger, output_form, who_acts, time_direction, speed_needed, knowledge_source, failure_today, objective, owner, success_measure, constraints]
+
+  - id: prediction
+    name: A number that is not known yet
+    group: cognitive_insight
+    prior: 1.0
+    layer: upstream
+    domain: technical
+    summary: >
+      Something in the future has to be estimated: demand, price, risk,
+      arrival, churn. The build learns from what happened before and gives an
+      estimate with its confidence, for a person or a system to act on.
+    consequence: >
+      Stock in the wrong place, prices set by habit, capacity planned on last
+      year, and a spreadsheet nobody dares change.
+    first_move: >
+      Find how many years of past outcomes exist and how the estimate is made
+      today.
+    needs: [time_direction, history_held, output_form, who_acts, speed_needed, volume, knowledge_source, objective, owner, success_measure, constraints]
+
+  - id: monitoring
+    name: Something that must be noticed in time
+    group: cognitive_insight
+    prior: 1.0
+    layer: upstream
+    domain: technical
+    summary: >
+      Deviations, incidents, fraud, exposure or failures are found late or by
+      accident. The build watches the flow, detects what needs attention and
+      gets it to the right person with what they need to act.
+    consequence: >
+      Problems found by the customer, incidents discovered in the monthly
+      report, and the cost of being late rather than wrong.
+    first_move: >
+      List the last ten things that should have been noticed sooner, and how
+      each was found.
+    needs: [trigger, detection_today, input_form, speed_needed, failure_today, who_acts, volume, objective, owner, success_measure, constraints]
+
+  # ----- cognitive engagement (type 3)
+  - id: knowledge_assistant
+    name: Answers that live in documents and heads
+    group: cognitive_engagement
+    prior: 1.2
+    layer: upstream
+    domain: organisational
+    summary: >
+      People ask questions whose answers exist in manuals, past cases, policies
+      or one colleague's head. The build answers from those sources, shows
+      where the answer came from, and says when it does not know.
+    consequence: >
+      The same question answered many times by the same person, answers that
+      vary by who was asked, and a single point of failure when they leave.
+    first_move: >
+      Collect the twenty questions asked most often and where each answer
+      currently lives.
+    needs: [trigger, knowledge_source, other_end, exceptions, speed_needed, output_form, objective, owner, success_measure, constraints]
+
+  - id: self_service
+    name: A customer or partner completing something themselves
+    group: cognitive_engagement
+    prior: 1.0
+    layer: upstream
+    domain: organisational
+    summary: >
+      A customer, partner or member needs to order, book, register, check or
+      change something and today goes through a person to do it. The build
+      lets them complete it themselves, in their words, with the company's
+      rules applied.
+    consequence: >
+      Staff time spent as the interface, lost sales outside office hours, and
+      a queue where there should be a form.
+    first_move: >
+      Take the ten most common requests from the other end and write the rule
+      that decides each one.
+    needs: [trigger, other_end, output_form, speed_needed, human_decision, failure_today, volume, objective, owner, success_measure, constraints]
+
+# ---------------------------------------------------------------- evidence
+evidence:
+  # ---------------------------------------------------------- diagnostic
+  - id: trigger
+    prompt: >
+      What starts this work today: what has to happen before someone picks it up?
+    states:
+      - id: scheduled
+        label: A recurring date or schedule
+        lr: {workflow_automation: 1.8, decision_support: 1.6, prediction: 1.4, monitoring: 0.7, knowledge_assistant: 0.5, self_service: 0.5}
+      - id: arrival
+        label: Something arrives, a document, an email, an order, a file
+        lr: {document_extraction: 2.5, workflow_automation: 1.6, knowledge_assistant: 0.6, prediction: 0.6}
+      - id: question
+        label: Someone asks a question and needs an answer
+        lr: {knowledge_assistant: 3.0, decision_support: 1.4, workflow_automation: 0.5, document_extraction: 0.6, prediction: 0.7}
+      - id: decision
+        label: A decision meeting or a deadline for a decision
+        lr: {decision_support: 2.5, prediction: 1.8, workflow_automation: 0.6, document_extraction: 0.6, self_service: 0.5}
+      - id: customer
+        label: A customer or partner does something
+        lr: {self_service: 3.0, workflow_automation: 1.2, knowledge_assistant: 1.2, decision_support: 0.6, prediction: 0.6}
+      - id: incident
+        label: Something goes wrong and someone notices
+        lr: {monitoring: 3.5, decision_support: 1.2, self_service: 0.5, document_extraction: 0.5}
+      - id: unknown
+        label: I am not sure
+        unknown: true
+
+  - id: input_form
+    prompt: >
+      When it starts, what does the input look like?
+    states:
+      - id: records
+        label: Records already in our systems
+        lr: {data_unification: 1.8, decision_support: 1.6, prediction: 1.5, document_extraction: 0.4, knowledge_assistant: 0.7}
+      - id: documents
+        label: Documents, emails, PDFs, scans, photos
+        lr: {document_extraction: 3.0, knowledge_assistant: 1.6, data_unification: 0.7, prediction: 0.6, monitoring: 0.6}
+      - id: conversation
+        label: A conversation, a call, a request in someone's words
+        lr: {knowledge_assistant: 2.5, self_service: 2.0, document_extraction: 0.8, data_unification: 0.5, prediction: 0.5}
+      - id: stream
+        label: A continuous feed of transactions, logs, sensors or prices
+        lr: {monitoring: 3.0, prediction: 1.8, document_extraction: 0.4, knowledge_assistant: 0.4, self_service: 0.6}
+      - id: unknown
+        label: I am not sure
+        unknown: true
+
+  - id: output_form
+    prompt: >
+      What has to exist at the end that does not exist at the start?
+    states:
+      - id: records_updated
+        label: Records created or updated in a system
+        lr: {workflow_automation: 2.0, document_extraction: 1.8, data_unification: 1.5, knowledge_assistant: 0.4, decision_support: 0.6, prediction: 0.5}
+      - id: report
+        label: A report, a ranking or a number someone reads
+        lr: {decision_support: 2.8, prediction: 1.2, workflow_automation: 0.6, document_extraction: 0.6, self_service: 0.4, knowledge_assistant: 0.7}
+      - id: estimate
+        label: A forecast or an estimate of something not yet known
+        lr: {prediction: 4.0, decision_support: 1.2, workflow_automation: 0.4, document_extraction: 0.4, knowledge_assistant: 0.4, self_service: 0.4, data_unification: 0.5}
+      - id: alert
+        label: An alert to the right person when something needs attention
+        lr: {monitoring: 3.5, workflow_automation: 0.7, decision_support: 0.8, prediction: 0.9, knowledge_assistant: 0.4, self_service: 0.4}
+      - id: answer
+        label: An answer to the person who asked
+        lr: {knowledge_assistant: 3.5, self_service: 1.8, workflow_automation: 0.5, document_extraction: 0.5, data_unification: 0.5, prediction: 0.6}
+      - id: transaction
+        label: A completed order, booking, registration or payment
+        lr: {self_service: 3.5, workflow_automation: 1.3, decision_support: 0.4, prediction: 0.4, knowledge_assistant: 0.7, monitoring: 0.4}
+      - id: golden_record
+        label: One trusted version of the same customer, product or supplier that several systems hold
+        lr: {data_unification: 4.0, workflow_automation: 0.7, decision_support: 0.9, knowledge_assistant: 0.5, prediction: 0.5, self_service: 0.4, monitoring: 0.4}
+      - id: unknown
+        label: I am not sure
+        unknown: true
+
+  - id: who_acts
+    prompt: >
+      Who acts on the result?
+    states:
+      - id: staff
+        label: A person in the team who does the next step
+        lr: {workflow_automation: 1.5, document_extraction: 1.4, knowledge_assistant: 1.2, self_service: 0.5}
+      - id: manager
+        label: A manager who decides something
+        lr: {decision_support: 2.2, prediction: 1.8, self_service: 0.4, document_extraction: 0.6, data_unification: 0.7}
+      - id: customer
+        label: A customer or partner outside the company
+        lr: {self_service: 3.0, knowledge_assistant: 1.4, workflow_automation: 0.6, decision_support: 0.5, prediction: 0.5, data_unification: 0.5, monitoring: 0.5}
+      - id: system
+        label: Another system, with no one in between
+        lr: {workflow_automation: 2.2, data_unification: 1.8, document_extraction: 1.5, monitoring: 1.4, knowledge_assistant: 0.5, decision_support: 0.4, prediction: 0.7}
+      - id: nobody
+        label: Nobody yet, it just needs to exist
+        lr: {data_unification: 1.3, decision_support: 1.2, self_service: 0.5, workflow_automation: 0.7}
+      - id: unknown
+        label: I am not sure
+        unknown: true
+
+  - id: human_decision
+    prompt: >
+      After the result exists, does a person still decide before anything happens?
+    states:
+      - id: always
+        label: Always, every case
+        lr: {decision_support: 2.0, prediction: 1.6, knowledge_assistant: 1.3, workflow_automation: 0.6, self_service: 0.6, monitoring: 0.8}
+      - id: exceptions
+        label: Only the exceptions, the rest goes straight through
+        lr: {workflow_automation: 2.0, document_extraction: 1.6, monitoring: 1.4, self_service: 1.2, decision_support: 0.7}
+      - id: never
+        label: Never, it should just happen
+        lr: {workflow_automation: 1.8, self_service: 1.6, data_unification: 1.4, monitoring: 1.3, decision_support: 0.4, prediction: 0.6, knowledge_assistant: 0.6}
+      - id: unknown
+        label: I am not sure
+        unknown: true
+
+  - id: systems_touched
+    prompt: >
+      How many different systems does one case pass through today?
+    states:
+      - id: one
+        label: One
+        lr: {knowledge_assistant: 1.3, self_service: 1.2, data_unification: 0.3, workflow_automation: 0.6, decision_support: 0.8}
+      - id: two_three
+        label: Two or three
+        lr: {workflow_automation: 1.4, data_unification: 1.3, decision_support: 1.2}
+      - id: many
+        label: More than three
+        lr: {data_unification: 2.5, workflow_automation: 2.0, decision_support: 1.4, knowledge_assistant: 0.6, self_service: 0.6, monitoring: 1.1}
+      - id: unknown
+        label: I am not sure
+        unknown: true
+
+  - id: entity_conflict
+    prompt: >
+      Do two of your systems ever disagree about the same customer, product or supplier?
+    states:
+      - id: "no"
+        label: No, there is one version
+        lr: {data_unification: 0.3, decision_support: 1.1}
+      - id: some
+        label: Sometimes, on a few fields
+        lr: {data_unification: 1.6}
+      - id: "yes"
+        label: Yes, and someone sorts it out by hand
+        lr: {data_unification: 3.5, workflow_automation: 1.2, decision_support: 1.2, knowledge_assistant: 0.7, self_service: 0.6, prediction: 0.7, monitoring: 0.7}
+      - id: unknown
+        label: I am not sure
+        unknown: true
+
+  - id: time_direction
+    prompt: >
+      Is the result about what already happened, what is happening now, or what will happen?
+    states:
+      - id: past
+        label: What already happened
+        lr: {decision_support: 1.5, document_extraction: 1.3, data_unification: 1.2, prediction: 0.3, monitoring: 0.6}
+      - id: now
+        label: What is happening right now
+        lr: {monitoring: 2.2, self_service: 1.4, knowledge_assistant: 1.3, workflow_automation: 1.2, prediction: 0.5}
+      - id: future
+        label: What will happen
+        lr: {prediction: 4.0, decision_support: 1.2, document_extraction: 0.4, data_unification: 0.5, workflow_automation: 0.5, knowledge_assistant: 0.5, self_service: 0.5, monitoring: 0.7}
+      - id: unknown
+        label: I am not sure
+        unknown: true
+
+  - id: speed_needed
+    prompt: >
+      Once it starts, how soon must the result exist?
+    states:
+      - id: seconds
+        label: Within seconds, while someone waits
+        lr: {self_service: 2.5, knowledge_assistant: 2.2, monitoring: 1.8, decision_support: 0.4, prediction: 0.6, data_unification: 0.5, workflow_automation: 0.7, document_extraction: 0.7}
+      - id: hour
+        label: Within the hour
+        lr: {workflow_automation: 1.4, monitoring: 1.4, document_extraction: 1.3, decision_support: 0.7}
+      - id: day
+        label: The same day is fine
+        lr: {workflow_automation: 1.3, document_extraction: 1.3, data_unification: 1.1, decision_support: 1.1, self_service: 0.5, knowledge_assistant: 0.6}
+      - id: cycle
+        label: It follows a weekly or monthly cycle
+        lr: {decision_support: 2.0, prediction: 1.8, data_unification: 1.3, self_service: 0.4, knowledge_assistant: 0.5, monitoring: 0.4}
+      - id: unknown
+        label: I am not sure
+        unknown: true
+
+  - id: volume
+    prompt: >
+      How many cases a month, roughly?
+    states:
+      - id: under_100
+        label: Fewer than a hundred
+        lr: {decision_support: 1.4, prediction: 1.2, workflow_automation: 0.6, document_extraction: 0.7, self_service: 0.5, monitoring: 0.6}
+      - id: hundreds
+        label: Hundreds
+        lr: {workflow_automation: 1.3, document_extraction: 1.3}
+      - id: thousands
+        label: Thousands
+        lr: {workflow_automation: 1.6, document_extraction: 1.5, self_service: 1.5, data_unification: 1.3, monitoring: 1.3, decision_support: 0.7}
+      - id: continuous
+        label: It never stops, it is a continuous flow
+        lr: {monitoring: 2.5, self_service: 1.6, prediction: 1.3, data_unification: 1.2, decision_support: 0.6}
+      - id: unknown
+        label: I am not sure
+        unknown: true
+
+  - id: exceptions
+    prompt: >
+      How often does a case break the usual routine?
+    states:
+      - id: rarely
+        label: Rarely, most cases are alike
+        lr: {workflow_automation: 2.0, document_extraction: 1.5, self_service: 1.4, knowledge_assistant: 0.7, decision_support: 0.7}
+      - id: regularly
+        label: Regularly, but the exceptions are known
+        lr: {workflow_automation: 1.2, document_extraction: 1.1, monitoring: 1.2}
+      - id: every_case
+        label: Nearly every case is different
+        lr: {knowledge_assistant: 1.8, decision_support: 1.8, workflow_automation: 0.4, document_extraction: 0.6, self_service: 0.6}
+      - id: unknown
+        label: I am not sure
+        unknown: true
+
+  - id: knowledge_source
+    prompt: >
+      Where does the knowledge to do it right live today?
+    states:
+      - id: heads
+        label: In people's heads
+        lr: {knowledge_assistant: 2.0, decision_support: 1.2, document_extraction: 0.8}
+      - id: documents
+        label: In documents, manuals and past emails
+        lr: {knowledge_assistant: 2.8, document_extraction: 1.8, decision_support: 0.8, prediction: 0.6, self_service: 0.8}
+      - id: systems
+        label: In the records of our systems
+        lr: {data_unification: 1.6, decision_support: 1.6, workflow_automation: 1.3, prediction: 1.3, knowledge_assistant: 0.6}
+      - id: history
+        label: In how past cases turned out
+        lr: {prediction: 3.0, monitoring: 1.5, decision_support: 1.3, knowledge_assistant: 0.6, document_extraction: 0.5, self_service: 0.6}
+      - id: unknown
+        label: I am not sure
+        unknown: true
+
+  - id: other_end
+    prompt: >
+      Who is on the other end: your own people, or customers and partners?
+    states:
+      - id: internal
+        label: Only our own people
+        lr: {self_service: 0.3, knowledge_assistant: 1.2, workflow_automation: 1.3, decision_support: 1.3, document_extraction: 1.2}
+      - id: external
+        label: Customers or partners
+        lr: {self_service: 3.0, knowledge_assistant: 1.4, workflow_automation: 0.6, decision_support: 0.5, data_unification: 0.7, prediction: 0.7}
+      - id: both
+        label: Both
+        lr: {self_service: 1.6, knowledge_assistant: 1.3}
+      - id: unknown
+        label: I am not sure
+        unknown: true
+
+  - id: failure_today
+    prompt: >
+      When it goes wrong today, what does it cost you?
+    states:
+      - id: delay
+        label: Delay, things wait
+        lr: {workflow_automation: 1.6, document_extraction: 1.4, self_service: 1.2, prediction: 0.7}
+      - id: rework
+        label: Rework, someone does it again
+        lr: {workflow_automation: 1.6, document_extraction: 1.6, data_unification: 1.5, knowledge_assistant: 0.7, prediction: 0.6}
+      - id: lost_sale
+        label: A lost sale or an unhappy customer
+        lr: {self_service: 2.0, knowledge_assistant: 1.4, prediction: 1.3, monitoring: 1.2, data_unification: 0.8}
+      - id: wrong_decision
+        label: A wrong decision, made on the wrong number
+        lr: {decision_support: 2.8, prediction: 1.8, data_unification: 1.6, workflow_automation: 0.5, document_extraction: 0.5, self_service: 0.5, knowledge_assistant: 0.6}
+      - id: incident
+        label: A compliance, security or safety incident
+        lr: {monitoring: 3.0, data_unification: 1.2, self_service: 0.6, knowledge_assistant: 0.6, decision_support: 0.7}
+      - id: unknown
+        label: I am not sure
+        unknown: true
+
+  - id: done_today
+    prompt: >
+      How is it done today?
+    states:
+      - id: manual
+        label: By hand, with spreadsheets and email
+        lr: {workflow_automation: 1.8, document_extraction: 1.5, data_unification: 1.3, decision_support: 1.2, monitoring: 0.7, self_service: 0.7}
+      - id: tool_unused
+        label: There is a tool, but people work around it
+        lr: {data_unification: 1.5, self_service: 1.3, knowledge_assistant: 1.2}
+      - id: outsourced
+        label: Someone outside does it for us
+        lr: {workflow_automation: 1.3, document_extraction: 1.3, decision_support: 1.1}
+      - id: not_done
+        label: It is not done at all today
+        lr: {prediction: 1.8, monitoring: 1.8, knowledge_assistant: 1.4, self_service: 1.3, workflow_automation: 0.5, document_extraction: 0.6, data_unification: 0.8}
+      - id: unknown
+        label: I am not sure
+        unknown: true
+
+  - id: detection_today
+    prompt: >
+      How do you find out today that something needs attention?
+    states:
+      - id: told
+        label: A customer or a colleague tells us
+        lr: {monitoring: 2.0, self_service: 1.4, knowledge_assistant: 1.2, decision_support: 0.7}
+      - id: report
+        label: We see it in a periodic report
+        lr: {decision_support: 1.8, monitoring: 1.3, prediction: 1.2}
+      - id: notice
+        label: Someone happens to notice
+        lr: {monitoring: 2.2, workflow_automation: 1.2, data_unification: 1.2, decision_support: 0.8}
+      - id: alert
+        label: An automated alert already exists
+        lr: {monitoring: 0.4, decision_support: 1.1, workflow_automation: 1.1}
+      - id: unknown
+        label: I am not sure
+        unknown: true
+
+  - id: history_held
+    prompt: >
+      Do you hold a record of past cases and how they turned out?
+    states:
+      - id: years
+        label: Years of it
+        lr: {prediction: 2.5, decision_support: 1.5, monitoring: 1.3, knowledge_assistant: 0.8, document_extraction: 0.8, self_service: 0.8}
+      - id: some
+        label: Some, but patchy
+        lr: {prediction: 1.0, data_unification: 1.3}
+      - id: none
+        label: No
+        lr: {prediction: 0.3, document_extraction: 1.3, knowledge_assistant: 1.3, self_service: 1.2, workflow_automation: 1.1, decision_support: 0.7}
+      - id: unknown
+        label: I am not sure
+        unknown: true
+
+  # ---------------------------------------------------------- capture slots
+  # Never move the posterior. Asked once the shape has settled, within the
+  # budget. A "given" answer becomes a requirement of the named category with
+  # the visitor's words as its statement.
+  - id: objective
+    kind: valuation
+    valuation_slot: objective
+    requirement_group: driver
+    requirement_category: business_driver
+    prompt: >
+      What changes for the business when this works: what is the result you are after?
+    states:
+      - id: given
+        label: Here is the result we are after
+      - id: unknown
+        label: I am not sure yet
+        unknown: true
+
+  - id: owner
+    kind: valuation
+    valuation_slot: owner
+    requirement_group: stakeholder
+    requirement_category: actor
+    prompt: >
+      Who is accountable for that result, by name or by role?
+    states:
+      - id: given
+        label: Here is who owns it
+      - id: unknown
+        label: I am not sure yet
+        unknown: true
+
+  - id: success_measure
+    kind: valuation
+    valuation_slot: success_measure
+    requirement_group: driver
+    requirement_category: business_driver
+    prompt: >
+      How will you know it worked: which number moves, and by how much?
+    states:
+      - id: given
+        label: Here is the number
+      - id: unknown
+        label: I am not sure yet
+        unknown: true
+
+  - id: constraints
+    kind: valuation
+    valuation_slot: constraints
+    requirement_group: non_functional
+    requirement_category: compliance
+    prompt: >
+      What must it respect: deadlines, budget, languages, regulations, or systems it must not touch?
+    states:
+      - id: given
+        label: Here is what it must respect
+      - id: unknown
+        label: I am not sure yet
+        unknown: true
+
+  - id: scope_out
+    kind: valuation
+    valuation_slot: scope_out
+    requirement_group: scope
+    requirement_category: out_of_scope
+    prompt: >
+      What is deliberately out of scope for the first version?
+    states:
+      - id: given
+        label: Here is what is out
+      - id: unknown
+        label: I am not sure yet
+        unknown: true
+
+  - id: current_cost
+    kind: valuation
+    valuation_slot: current_cost
+    requirement_group: driver
+    requirement_category: business_driver
+    prompt: >
+      What does the current way cost you, in hours or money, per month?
+    states:
+      - id: given
+        label: Here is what it costs
+      - id: unknown
+        label: I am not sure yet
+        unknown: true

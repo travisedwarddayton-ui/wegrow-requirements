@@ -1,0 +1,57 @@
+/* Microsoft house theme. [NFR-11]
+   Tokens grounded on the live www.microsoft.com by reading computed styles
+   out of a headless Chromium on 2026-08-24 (ai-readiness-diagnostic,
+   docs/STATE_20260901_BUILD.md), reused verbatim across the estate. Segoe UI
+   is not licensed on this box; Selawik is Microsoft's metric compatible open
+   release. Border radius is 0 everywhere. The four masthead squares are the
+   logo colours. This file is the only owner of the theme. */
+:root{
+  --blue:#0078d4; --blue-hover:#106ebe; --blue-press:#005a9e; --blue-link:#0067b8;
+  --ink:#0e1726; --text:#262626; --muted:#616161; --navy:#17253d;
+  --chip-bg:#e6effd; --chip-line:#2a446f;
+  --surface:#fff; --panel:#f5f5f5; --gray:#f2f2f2; --tint:#eff6fb;
+  --line:#e3e3e3; --line-strong:#8a8886;
+  --good:#0e6b3d; --warn:#a8522c; --warn-bg:#fdf6f3;
+  --sq-red:#F25022; --sq-green:#7FBA00; --sq-blue:#00A4EF; --sq-yellow:#FFB900;
+  --display:"Segoe UI Variable Display","Segoe UI",SegoeUI,Selawik,"Open Sans","Helvetica Neue",Helvetica,Arial,sans-serif;
+  --sans:"Segoe UI Variable Text","Segoe UI",SegoeUI,Selawik,"Open Sans","Helvetica Neue",Helvetica,Arial,sans-serif;
+}
+*{box-sizing:border-box;border-radius:0}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--surface);color:var(--text);font-family:var(--sans);font-size:16px;line-height:1.5;letter-spacing:-.03em}
+h1,h2,h3,h4{font-family:var(--display);color:var(--ink);letter-spacing:-.02em;margin:0;font-weight:600}
+a{color:var(--blue-link)}
+.wrap{max-width:1240px;margin:0 auto;padding:0 24px}
+.rule4{display:flex;height:5px}
+.rule4 i{flex:1}
+.rule4 i:nth-child(1){background:var(--sq-red)}
+.rule4 i:nth-child(2){background:var(--sq-green)}
+.rule4 i:nth-child(3){background:var(--sq-blue)}
+.rule4 i:nth-child(4){background:var(--sq-yellow)}
+.topbar{border-bottom:1px solid var(--line);position:sticky;top:0;background:var(--surface);z-index:20}
+.topbar .wrap{display:flex;align-items:center;gap:16px;height:56px}
+.brand{font-family:var(--display);font-weight:600;color:var(--ink);text-decoration:none;font-size:15px}
+.brand span{color:var(--blue)}
+.topbar nav{margin-left:auto;font-size:14px;display:flex;gap:18px}
+.topbar nav a{color:var(--muted);text-decoration:none}
+.topbar nav a:hover{color:var(--blue-link)}
+.eyebrow{font-size:12px;font-weight:600;letter-spacing:.1em;text-transform:uppercase;color:var(--blue-link)}
+.bar{display:block;width:36px;height:3px;background:var(--blue);margin-bottom:10px}
+.btn{display:inline-block;background:var(--blue);color:#fff;font-weight:600;padding:10px 20px;border:1px solid var(--blue);text-decoration:none;font-family:var(--sans);font-size:15px;cursor:pointer;letter-spacing:-.02em}
+.btn:hover{background:var(--blue-hover);border-color:var(--blue-hover)}
+.btn:active{background:var(--blue-press);border-color:var(--blue-press)}
+.btn[disabled]{background:var(--gray);border-color:var(--line);color:var(--muted);cursor:default}
+.btn.ghost{background:var(--surface);color:var(--blue-link);border-color:var(--line-strong)}
+.btn.ghost:hover{background:var(--tint)}
+.chip{display:inline-block;font-size:12px;font-weight:600;padding:2px 8px;background:var(--chip-bg);color:var(--chip-line);border:1px solid var(--chip-bg);letter-spacing:0}
+.tile{background:var(--panel);padding:16px 18px;border-top:3px solid var(--blue)}
+.tile h3{font-size:15px;margin-bottom:8px}
+.muted{color:var(--muted)}
+.small{font-size:13px}
+.quote{color:var(--muted);font-size:13px;border-left:3px solid var(--line-strong);padding-left:10px;margin-top:4px}
+table{border-collapse:collapse;width:100%;min-width:0}
+th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);vertical-align:top;font-size:14px}
+th{font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);font-weight:600}
+.scroll{overflow-x:auto}
+footer{border-top:1px solid var(--line);margin-top:40px;padding:22px 0;font-size:13px;color:var(--muted)}
+@media print{.topbar,.noprint{display:none}body{font-size:12px}.tile{border-top-width:2px}}

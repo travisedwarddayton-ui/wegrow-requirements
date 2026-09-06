@@ -1,0 +1,17 @@
+# [FR-16] [NFR-07] USER unit: systemctl --user enable --now wegrow-requirements
+[Unit]
+Description=WeGrow requirements conversation (ACH over solution shapes, local Qwen) :8149
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+WorkingDirectory=/mnt/projects/dev/wegrow-requirements
+EnvironmentFile=-/home/deathstar/.config/wegrow-requirements/env
+ExecStart=/mnt/projects/dev/wegrow-requirements/.venv/bin/python -m uvicorn wegrow.main:app --host 127.0.0.1 --port 8149
+Restart=always
+RestartSec=5
+NoNewPrivileges=true
+
+[Install]
+WantedBy=default.target
